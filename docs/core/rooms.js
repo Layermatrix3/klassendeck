@@ -2,6 +2,7 @@ import {fleet, randomFleet} from './board.js';
 import {accepts, getQuestion, normalize, shuffle} from './questions.js';
 import {initialGame, transition} from './game.js';
 
+export const POINTS = Object.freeze({answer:100,hit:50,sink:100});
 const size = 6;
 const roomLife = 8 * 60 * 60 * 1000;
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -43,7 +44,7 @@ export function createRoomService() {
     let code;
     do { code = Array.from({length:5},()=>alphabet[randomInt(alphabet.length)]).join(''); } while (rooms.has(code));
     const room = {code,subject,title,mode,pool,host:token(),screen:token(),created:Date.now(),seed:randomInt(2**32),stage:'lobby',
-      players:new Map(),rounds:[],pairs:[],stats:new Map(),seconds:Math.min(120,Math.max(10,Number(body.seconds)||30))};
+      players:new Map(),showScores:false,rounds:[],pairs:[],stats:new Map(),seconds:Math.min(120,Math.max(10,Number(body.seconds)||30))};
     if (mode === 'lesson') {
       room.boardRevision = 0;
       room.board = null;
@@ -68,8 +69,24 @@ export function createRoomService() {
     const source = questionId ? room.pool.filter(q=>q.id===questionId) : room.pool;
     if (!source.length) fail(400,'Diese Aufgabe ist im Stundenraum nicht verfügbar.');
     const q = getQuestion(source,room.seed,index);
-    room.rounds.push({q,votes:new Set(),answers:new Map(),right:0});
+    room.rounds.push({q,votes:new Set(),answers:new Map(),correct:new Set(),right:0,scored:false});
     room.stage = 'open';
+  }
+
+  function awardRound(room) {
+    const round = room.rounds.at(-1);
+    if (!round || round.scored) return;
+    for (const player of round.correct) player.points += POINTS.answer;
+    round.scored = true;
+  }
+
+  function ranking(room) {
+    const sorted = [...room.players.values()].sort((a,b)=>b.points-a.points || a.name.localeCompare(b.name,'de'));
+    let rank = 0;
+    return sorted.map(({name,points},index)=>{
+      if (!index || points!==sorted[index-1].points) rank=index+1;
+      return {name,points,rank};
+    });
   }
 
   function shareBoard(room, payload) {
@@ -121,8 +138,16 @@ export function createRoomService() {
     if (type === 'answer' && now >= game.deadline) type = 'timeout';
     let next = transition(game,room.config,room.pool,actor,{type,revision:game.revision,value:clean(body.value),cell:body.cell},now);
     if (!next) return;
-    if (type === 'answer' || type === 'timeout') count(room,quest,next.event.kind === 'right');
-    if (type === 'fire') next = transition(next,room.config,room.pool,1-actor,{type:'resolve',revision:next.revision},now,pair.boards[1-actor]);
+    if (type === 'answer' || type === 'timeout') {
+      const correct = next.event.kind === 'right';
+      count(room,quest,correct);
+      if (correct) pair.players[actor].points += POINTS.answer;
+    }
+    if (type === 'fire') {
+      next = transition(next,room.config,room.pool,1-actor,{type:'resolve',revision:next.revision},now,pair.boards[1-actor]);
+      if (next.event.kind === 'hit') pair.players[actor].points += POINTS.hit;
+      if (next.event.kind === 'sunk') pair.players[actor].points += POINTS.hit + POINTS.sink;
+    }
     pair.game = next;
     if (room.pairs.every(item=>item.game.phase === 'over')) room.stage = 'ended';
   }
@@ -138,6 +163,10 @@ export function createRoomService() {
     const {code,subject,title,mode,stage} = room;
     const base = {code,subject,title,mode,stage,connected:[...room.players.values()].filter(active).length};
     const round = room.rounds.at(-1);
+    if (player) base.points = player.points;
+    const scoresAvailable = ['revealed','ended'].includes(stage);
+    if (scoresAvailable && (role === 'host' || room.showScores)) base.ranking = ranking(room);
+    if (role === 'host') base.showScores = room.showScores;
     if (mode === 'lesson') {
       base.boardRevision = room.boardRevision;
       if (stage !== 'ended' && knownBoard !== String(room.boardRevision)) base.board = room.board;
@@ -164,9 +193,9 @@ export function createRoomService() {
       if (pair) {
         const me = pair.players.indexOf(player);
         const {game} = pair;
-        const event = game.event && {...game.event};
+        const event = game.event && {...game.event,byYou:game.event.actor===me};
         if (event && event.actor !== me) { delete event.answer; delete event.explanation; }
-        base.game = {size,revision:game.revision,phase:game.phase,myTurn:game.turn===me, opponent:pair.players[1-me].name,deadline:game.deadline,
+        base.game = {size,revision:game.revision,phase:game.phase,myTurn:game.turn===me, opponent:pair.players[1-me].name,opponentPoints:pair.players[1-me].points,deadline:game.deadline,
           won:game.winner===me,event,shots:game.p[me].shots||{},incoming:game.p[1-me].shots||{},own:pair.boards[me],
           question:game.phase === 'question' && game.turn===me ? publicQuestion(getQuestion(room.pool,game.seed,game.index)) : null};
       }
@@ -196,9 +225,10 @@ export function createRoomService() {
       if (room.stage !== 'lobby' && room.mode !== 'lesson') fail(409,'Die Runde läuft bereits. Nutze zum Wiedereinstieg deinen ursprünglichen Browser.');
       const name = clean(body.name,30);
       if (!name) fail(400,'Gib einen Anzeigenamen oder ein Kürzel ein.');
+      if ([...room.players.values()].some(p=>normalize(p.name)===normalize(name))) fail(409,'Dieses Kürzel ist schon vergeben. Wähle ein anderes.');
       if (room.players.size >= 100) fail(409,'Dieser Raum ist voll.');
       const key = token();
-      const person = {id:token(),name,seen:Date.now()};
+      const person = {id:token(),name,points:0,seen:Date.now()};
       room.players.set(key,person);
       return {token:key,state:view(room,'player',person)};
     }
@@ -211,14 +241,21 @@ export function createRoomService() {
         } else startFleet(room,body.pairs);
       } else if (room.mode === 'lesson' && body.action === 'show' && ['teaching','closed','revealed'].includes(room.stage)) {
         if (body.board) shareBoard(room,body.board);
+        if (room.stage === 'closed') awardRound(room);
         room.stage = 'teaching';
       } else if (room.mode === 'lesson' && body.action === 'ask' && ['teaching','revealed'].includes(room.stage) && typeof body.questionId === 'string' && body.questionId) {
         if (room.rounds.length >= 150) fail(409,'In dieser Stunde sind bereits 150 Aufgaben geöffnet worden.');
         openQuiz(room,body.questionId);
       } else if (body.action === 'close' && room.stage === 'open') room.stage = 'closed';
-      else if (body.action === 'reveal' && room.stage === 'closed') room.stage = 'revealed';
+      else if (body.action === 'reveal' && room.stage === 'closed') {
+        awardRound(room);
+        room.stage = 'revealed';
+      } else if (body.action === 'share-scores' && ['revealed','ended'].includes(room.stage)) {
+        room.showScores = body.visible === true;
+      }
       else if (body.action === 'next' && room.mode === 'quiz' && room.stage === 'revealed' && room.rounds.length < room.pool.length) openQuiz(room);
       else if (body.action === 'end') {
+        if (['quiz','lesson'].includes(room.mode)) awardRound(room);
         room.stage = 'ended';
         if (room.mode === 'lesson') room.board = null;
       }
@@ -231,6 +268,7 @@ export function createRoomService() {
       const right = accepts(round.q,value);
       count(room,round.q,right,value,round);
       round.right += Number(right);
+      if (right) round.correct.add(player);
       round.votes.add(player.id);
     } else if (role === 'player' && room.stage === 'playing' && ['answer','fire'].includes(body.action)) {
       const pair = room.pairs.find(item=>item.players.includes(player));

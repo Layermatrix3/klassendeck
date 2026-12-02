@@ -1,4 +1,4 @@
-import {createRoomService} from './core/rooms.js';
+import {createRoomService} from './core/rooms.js?v=2';
 
 const server = createRoomService();
 const prefix = 'klassendeck-v1-';

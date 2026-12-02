@@ -1,24 +1,23 @@
-import {subjects,days,uid,examples} from './data.js';
+import {subjects,uid,examples} from './data.js?v=2';
 import {accepts,fraction} from './core/questions.js';
 import {coordinates} from './core/board.js';
-import {e,icon,btn,opt,field,input,area,select,tag,brand,mins,slideImage} from './ui.js';
+import {POINTS} from './core/rooms.js?v=2';
+import {e,icon,btn,opt,field,input,area,select,tag,brand,slideImage} from './ui.js';
 
 const browserMode = document.documentElement.dataset.rooms === 'browser';
 const appBase = new URL('./',import.meta.url);
-const browserTransport = browserMode ? import('./browser-rooms.js') : null;
+const browserTransport = browserMode ? import('./browser-rooms.js?v=2') : null;
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
 const toast = document.querySelector('#toast');
 const storeKey = 'klassendeck-v1';
 const read = (key,fallback=null)=>{try{return JSON.parse(localStorage.getItem(key)) ?? fallback;}catch{return fallback;}};
 let data = read(storeKey);
-let prefs = read('kd-prefs',{subject:'de',classId:'6a',lessonId:'das',view:'plan'});
+let prefs = read('kd-prefs',{subject:'de',lessonId:'das',view:'board'});
 const query = new URLSearchParams(location.search);
 const hash = new URLSearchParams(location.hash.slice(1));
 let joinCode = query.get('join') || '';
-let page = query.has('screen') ? 'screen' : query.has('join') ? 'join' : query.has('start') ? 'home' : query.has('plan') ? 'plan' : (prefs.view || 'plan');
-let topicFilter = '';
-let archived = false;
+let page = query.has('screen') ? 'screen' : query.has('join') ? 'join' : query.has('start') ? 'home' : query.has('plan') ? 'board' : (['board','games','lesson-room'].includes(prefs.view)?prefs.view:'board');
 let selectedSlide = '';
 let gameConfig = {mode:'quiz',topic:'',seconds:30};
 let host = read('kd-host');
@@ -44,13 +43,10 @@ let feedbackRevision = -1;
 let lastSignature = '';
 const moveChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('kd-slide-control') : null;
 const projectionKey = 'kd-project-';
-const screens = {plan:'Stundenplanung',schedule:'Stundenplan',classes:'Klassen',library:'Aufgabenbibliothek',board:'Digitale Tafel',games:'Lernspiele','lesson-room':'Live-Stunde'};
-const nav = [[['plan','plan'],['schedule','calendar'],['classes','people'],['library','book']],[['board','board'],['games','game']]];
-const lesson = ()=>data.lessons.find(l=>l.id===prefs.lessonId && l.subject===prefs.subject);
-const activeClasses = ()=>data.classes.filter(c=>!c.archived);
+const screens = {board:'Tafel',games:'Spiele','lesson-room':'Live-Stunde'};
+const nav = [['board','board'],['games','game']];
+const lesson = ()=>data.lessons.find(l=>l.id===prefs.lessonId) || data.lessons[0];
 const topics = (subject=prefs.subject)=>data.topics.filter(t=>t.subject===subject);
-const topic = id=>data.topics.find(t=>t.id===id);
-const klass = id=>data.classes.find(c=>c.id===id);
 const subjectMark = id=>'<span class="subject-mark '+id+'">'+subjects[id].short+'</span>';
 const subjectLabel = id=>subjectMark(id)+' '+subjects[id].name;
 const teacherView = ()=>Boolean(screens[page]);
@@ -66,11 +62,6 @@ function notify(text) {
   toast.textContent=text; toast.hidden=false;
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>toast.hidden=true,3400);
-}
-function pickLesson() {
-  const match = data.lessons.filter(l=>l.subject===prefs.subject && (!prefs.classId || l.classId===prefs.classId));
-  if (!match.some(l=>l.id===prefs.lessonId)) prefs.lessonId=match[0]?.id || '';
-  selectedSlide='';
 }
 function setPage(next) {
   if (next !== page) {
@@ -92,42 +83,21 @@ function setPage(next) {
 function head(title,subtitle='',actions='',label='') {
   return '<header class="page-head"><div>'+(label?'<div class="eyebrow">'+e(label)+'</div>':'')+'<h1>'+e(title)+'</h1>'+(subtitle?'<p>'+e(subtitle)+'</p>':'')+'</div><div class="row">'+actions+'</div></header>';
 }
-function filters(withClass=false) {
-  return '<div class="filters"><div class="segments" role="group" aria-label="Fach">'+Object.keys(subjects).map(id=>'<button type="button" data-action="subject" data-id="'+id+'" aria-pressed="'+(prefs.subject===id)+'">'+subjectLabel(id)+'</button>').join('')+'</div>'+
-    (withClass?'<select class="control" data-change="class" aria-label="Klasse">'+opt('','Alle Klassen',prefs.classId)+activeClasses().map(c=>opt(c.id,c.name,prefs.classId)).join('')+'</select>':'')+'</div>';
+function filters() {
+  return '<div class="filters"><div class="segments" role="group" aria-label="Fach">'+Object.keys(subjects).map(id=>'<button type="button" data-action="subject" data-id="'+id+'" aria-pressed="'+(prefs.subject===id)+'">'+subjectLabel(id)+'</button>').join('')+'</div></div>';
 }
 function shell(content) {
-  return '<div class="shell"><aside class="sidebar" aria-label="Lehrernavigation">'+brand+nav.map((group,i)=>'<div><div class="side-label">'+(i===0?'PLANEN':'UNTERRICHTEN')+'</div><nav class="nav-group">'+group.map(([id,key])=>'<button type="button" class="nav-button '+(page===id?'active':'')+'" data-action="nav" data-id="'+id+'" title="'+screens[id]+'" aria-label="'+screens[id]+'" '+(page===id?'aria-current="page"':'')+'>'+icon(key)+'<span>'+screens[id]+'</span></button>').join('')+'</nav></div>').join('')+
-    '<div class="bottom"><button type="button" class="nav-button" data-action="help" aria-label="Hilfe" title="Hilfe">'+icon('help')+'<span>Hilfe</span></button><div class="side-foot" title="Planungsdaten werden auf diesem Gerät gespeichert"><span class="dot"></span><span>Lokaler Modus</span></div></div></aside><div>'+
-    '<header class="top"><div class="row crumb">Ich unterrichte '+icon('chevron')+' <strong>'+screens[page]+'</strong></div><div class="row"><span class="tag neutral top-local" title="Planungsdaten auf diesem Gerät">Lokal</span>'+(host?.lessonId && page!=='lesson-room'?btn('Live-Stunde','resume-room',{key:'board',style:'soft'}):btn('Ich spiele mit','join',{key:'join'}))+'</div></header><main class="workspace">'+content+'</main></div></div>';
+  const tabs=nav.map(([id,key])=>{
+    const current=page===id || page==='lesson-room' && id==='board';
+    return '<button type="button" class="workspace-tab" data-action="nav" data-id="'+id+'" '+(current?'aria-current="page"':'')+'>'+icon(key)+'<span>'+screens[id]+'</span></button>';
+  }).join('');
+  return '<div class="teaching-shell"><header class="masthead"><div class="masthead-inner">'+brand+
+    '<nav aria-label="Arbeitsbereiche">'+tabs+'</nav><div class="masthead-actions">'+
+    (host && page!==roomPage()?btn(host.lessonId?'Live-Stunde':'Spielraum','resume-room',{key:'play',style:'current-room'}):'')+
+    btn('Beitreten','join',{key:'join',style:'masthead-join'})+'</div></div></header><main class="workspace">'+content+'</main></div>';
 }
 function stage(content) {
   return '<main class="standalone"><header class="row spread">'+brand+btn('Hilfe','help',{key:'help'})+'</header>'+content+'</main>';
-}
-function planner() {
-  const l = lesson();
-  const view = data.lessons.filter(item=>item.subject===prefs.subject && (!prefs.classId || item.classId===prefs.classId));
-  const hero = l ? '<section class="hero"><div class="row spread"><span class="eyebrow hero-label">Ausgewählte Stunde</span>'+tag(klass(l.classId)?.name||'Ohne Klasse')+'</div><h2>'+e(l.title)+'</h2><p>'+e(l.goal || 'Für diese Stunde ist noch kein Lernziel eingetragen.')+'</p><div class="hero-info"><span>'+icon('clock')+' '+mins(l)+' Minuten</span><span>'+icon('layers')+' '+l.phases.length+' Unterrichtsphasen</span></div><div class="row actions">'+btn(host?.lessonId===l.id?'Zur Live-Stunde':'Live-Stunde eröffnen','open-lesson-room',{key:'play',style:'primary'})+btn('Tafel öffnen','open-board',{key:'board'})+btn('Präsentation starten','present',{key:'play'})+btn('Lernspiel starten','lesson-game',{key:'game'})+'</div></section>' : '<div class="card empty">Für diese Auswahl gibt es noch keine Stunden. Lege oben eine neue Stunde an.</div>';
-  const list = view.map(item=>'<div class="item '+(l?.id===item.id?'active':'')+'"><div class="tile">'+icon('plan')+'</div><div class="grow"><h3>'+e(item.title)+'</h3><p>'+e(klass(item.classId)?.name || 'Ohne Klasse')+' · '+mins(item)+' Min.</p></div>'+btn(item.id===l?.id?'Bearbeiten':'Öffnen',item.id===l?.id?'edit-lesson':'select-lesson',{style:'quiet',id:item.id,key:item.id===l?.id?'pencil':'chevron'})+'</div>').join('');
-  const info = l ? '<aside class="sidebar-card"><section class="card card-pad"><div class="card-title"><h2>Stundenablauf</h2>'+icon('clock')+'</div>'+l.phases.map((p,i)=>'<div class="line-item"><span class="phase-index">'+(i+1)+'</span><div class="grow"><h3>'+e(p.name)+'</h3></div><p>'+Number(p.min)+' Min.</p></div>').join('')+
-    (l.phases.length?'':'<p class="muted small">Füge Unterrichtsphasen hinzu.</p>')+'<div class="row spread" style="border-top:1px solid var(--line);margin-top:8px;padding-top:12px"><strong class="small">Gesamtdauer</strong>'+tag(mins(l)+' Min.','neutral')+'</div></section><section class="card card-pad stack"><div class="row spread"><h2>Material</h2>'+icon('book')+'</div><p class="muted small">'+e(l.material||'Kein Material eingetragen.')+'</p>'+btn('Stunde kopieren','copy-lesson',{key:'copy'})+'</section></aside>' : '';
-  return head('Stundenplanung','Plane deine Stunde und öffne von hier aus Tafel oder Lernspiel.',btn('Neue Stunde','new-lesson',{style:'primary',key:'plus'}),'Unterricht vorbereiten')+filters(true)+'<div class="layout"><div>'+hero+'<div class="section-head"><h2>Meine Stunden</h2>'+(view.length?'<span class="muted small">'+view.length+' '+(view.length===1?'Stunde':'Stunden')+'</span>':'')+'</div><div class="list">'+(list||'<p class="empty">Keine Stunden vorhanden.</p>')+'</div></div>'+info+'</div>';
-}
-function classesView() {
-  const content = data.classes.filter(c=>c.archived===archived).map(c=>'<div class="item"><div class="tile">'+icon('people')+'</div><div class="grow"><h3>'+e(c.name)+'</h3><p>'+c.people.split('\n').filter(Boolean).length+' Anzeigenamen</p></div>'+btn('Bearbeiten','edit-class',{key:'pencil',id:c.id})+btn(c.archived?'Wiederherstellen':'Archivieren','archive-class',{id:c.id,style:'quiet'})+'</div>').join('');
-  return head('Klassen','Verwalte Klassen und ihre Anzeigenamen oder Kürzel.',btn('Klasse anlegen','new-class',{style:'primary',key:'plus'}))+filters()+
-    '<div class="filters"><div class="segments" role="group" aria-label="Klassenstatus"><button data-action="class-view" data-id="active" aria-pressed="'+!archived+'">Aktiv</button><button data-action="class-view" data-id="archived" aria-pressed="'+archived+'">Archiv</button></div></div><div class="list">'+(content||'<p class="empty">Hier sind keine Klassen vorhanden.</p>')+'</div>';
-}
-function scheduleView() {
-  const week = days.map((d,i)=>'<section class="day"><h3>'+d+'</h3>'+data.schedule.filter(s=>s.day===i && s.subject===prefs.subject && (!prefs.classId || s.classId===prefs.classId)).sort((a,b)=>a.time.localeCompare(b.time)).map(s=>'<button class="btn entry" data-action="edit-entry" data-id="'+e(s.id)+'">'+subjectMarkerForEntry(s)+'<strong>'+e(s.time)+'</strong><span>'+e(klass(s.classId)?.name || 'Ohne Klasse')+(s.room?' · '+e(s.room):'')+'</span></button>').join('')+
-    btn('Eintrag','new-entry',{key:'plus',style:'quiet',id:i})+'</section>').join('');
-  return head('Stundenplan','Wochenübersicht von Montag bis Freitag.',btn('Eintrag hinzufügen','new-entry',{key:'plus',style:'primary'}))+filters(true)+'<div class="card week">'+week+'</div>';
-}
-function subjectMarkerForEntry(s) { return '<span class="tag">'+e(subjects[s.subject].name)+'</span>'; }
-function libraryView() {
-  const list = data.questions.filter(q=>topics().some(t=>t.id===q.topic) && (!topicFilter || q.topic===topicFilter));
-  return head('Aufgabenbibliothek','Nutze dieselben Aufgaben in Tafel, Quiz und Flotte.',btn('Thema anlegen','new-topic',{key:'plus'})+btn('Aufgabe anlegen','new-question',{style:'primary',key:'plus'}))+filters()+
-    '<div class="filters"><select class="control" data-change="topic-filter" aria-label="Thema filtern">'+opt('','Alle Themen',topicFilter)+topics().map(t=>opt(t.id,t.name,topicFilter)).join('')+'</select></div><div class="list">'+(list.map(q=>'<div class="item"><div class="tile">'+icon('book')+'</div><div class="grow"><h3>'+e(q.prompt)+'</h3><p>'+e(topic(q.topic)?.name)+' · '+({choice:'Auswahlfrage',text:'Texteingabe',math:'Rechenaufgabe'})[q.type]+'</p></div>'+btn('Bearbeiten','edit-question',{key:'pencil',style:'quiet',id:q.id})+'</div>').join('')||'<p class="empty">Für dieses Thema gibt es noch keine Aufgaben.</p>')+'</div>';
 }
 function modal(title,content,submit,options='') {
   dialog.innerHTML='<div class="dialog-body"><div class="dialog-head"><h2>'+e(title)+'</h2>'+btn('','cancel',{key:'x',style:'square quiet'})+'</div><form class="stack" id="modal-form">'+content+'<p class="error" role="alert"></p><div class="form-actions">'+options+btn('Abbrechen','cancel',{style:'quiet'})+'<button class="btn primary" type="submit">'+e(typeof submit==='string'?submit:'Speichern')+'</button></div></form></div>';
@@ -147,90 +117,23 @@ function onSave(form,fn) {
     } finally { delete form.dataset.pending; }
   };
 }
-function editLesson(existing) {
-  const l=existing || {title:'',subject:prefs.subject,classId:prefs.classId,topic:'',goal:'',material:'',phases:[],slides:[]};
-  const subjectOptions=Object.entries(subjects).map(([id,s])=>opt(id,s.name,l.subject)).join('');
-  const phaseRow=(name='',min=5)=>'<div class="row nowrap phase-row"><label class="field grow">Phase'+input('phase',name,'required maxlength="100"')+'</label>'+field('Min.',input('min',min,'type="number" min="1" max="300" required style="width:82px"'))+btn('','remove-phase',{key:'trash',style:'square quiet'})+'</div>';
-  const f=modal(existing?'Stunde bearbeiten':'Neue Stunde',field('Titel',input('title',l.title,'required maxlength="100"'))+'<div class="cols">'+field('Fach',select('subject',subjectOptions))+field('Klasse',select('classId',opt('','Ohne Klasse',l.classId)+data.classes.filter(c=>!c.archived || c.id===l.classId).map(c=>opt(c.id,c.name,l.classId)).join('')))+'</div>'+field('Thema',select('topic',opt('','Ohne Thema',l.topic)+topics(l.subject).map(t=>opt(t.id,t.name,l.topic)).join('')))+field('Lernziel',area('goal',l.goal,'maxlength="900"'))+field('Material',area('material',l.material,'maxlength="900"'))+'<div class="stack" id="phase-list">'+l.phases.map(p=>phaseRow(p.name,p.min)).join('')+'</div><div class="row spread">'+btn('Phase hinzufügen','add-phase',{key:'plus'})+'<strong class="small" id="phase-total">'+mins(l)+' Min. gesamt</strong></div>');
-  const total=()=>f.querySelector('#phase-total').textContent=[...f.querySelectorAll('[name=min]')].reduce((n,el)=>n+Number(el.value),0)+' Min. gesamt';
-  f.addEventListener('input',total);
-  f.addEventListener('click',ev=>{
-    const action=ev.target.closest('[data-action]')?.dataset.action;
-    if (action==='add-phase') {
-      f.querySelector('#phase-list').insertAdjacentHTML('beforeend',phaseRow());
-      f.querySelectorAll('[name=phase]')[f.querySelectorAll('[name=phase]').length-1].focus();
+function editBoard(existing) {
+  const f=modal(existing?'Tafel bearbeiten':'Neue Tafel',field('Titel',input('title',existing?.title,'required maxlength="100"'))+
+    (existing?'':field('Fach',select('subject',Object.entries(subjects).map(([id,s])=>opt(id,s.name,prefs.subject)).join('')))));
+  onSave(f,value=>{
+    const title=value.title.trim();
+    if (!title) throw Error('Gib der Tafel einen Titel.');
+    if (existing) existing.title=title;
+    else {
+      const blank={id:uid(),title,subject:value.subject,topic:'',slides:[{id:uid(),title:'Tafelbild',text:''}]};
+      data.lessons.unshift(blank);
+      prefs.lessonId=blank.id;
+      selectedSlide='';
+      review=null;
+      remember();
     }
-    if (action==='remove-phase') ev.target.closest('.phase-row').remove();
-    total();
-  });
-  f.subject.onchange=()=>f.topic.innerHTML=opt('','Ohne Thema','')+topics(f.subject.value).map(t=>opt(t.id,t.name,'')).join('');
-  onSave(f,(value,form)=>{
-    const phases=[...form.querySelectorAll('.phase-row')].map(row=>({name:row.querySelector('[name=phase]').value.trim(),min:Number(row.querySelector('[name=min]').value)}));
-    if (!value.title.trim() || phases.some(p=>!p.name)) throw Error('Gib der Stunde und jeder Phase einen Namen.');
-    const next={...l,...value,title:value.title.trim(),phases,id:l.id||uid()};
-    delete next.phase; delete next.min;
-    if (existing) Object.assign(l,next); else data.lessons.unshift(next);
     persist();
-    prefs.subject=next.subject; prefs.classId=next.classId; prefs.lessonId=next.id;
-    setPage('plan');
-    notify('Stunde gespeichert');
-  });
-}
-function editClass(c) {
-  const f=modal(c?'Klasse bearbeiten':'Klasse anlegen',field('Klassenname',input('name',c?.name,'required maxlength="50"'))+field('Anzeigenamen oder Kürzel, je eines pro Zeile',area('people',c?.people,'maxlength="3000"')));
-  onSave(f,value=>{
-    if (!value.name.trim()) throw Error('Gib einen Klassennamen ein.');
-    if (c) Object.assign(c,value); else data.classes.push({...value,id:uid(),archived:false});
-    persist(); render();
-  });
-}
-function editEntry(current,day=0) {
-  const s=current || {day,time:'08:15',room:'',subject:prefs.subject,classId:prefs.classId};
-  const f=modal(current?'Stundenplaneintrag bearbeiten':'Stundenplaneintrag hinzufügen',
-    '<div class="cols">'+field('Wochentag',select('day',days.map((d,i)=>opt(i,d,s.day)).join('')))+field('Uhrzeit',input('time',s.time,'type="time" required'))+'</div>'+
-    '<div class="cols">'+field('Fach',select('subject',Object.entries(subjects).map(([id,v])=>opt(id,v.name,s.subject)).join('')))+field('Klasse',select('classId',opt('','Ohne Klasse',s.classId)+activeClasses().map(c=>opt(c.id,c.name,s.classId)).join('')))+'</div>'+field('Raum (optional)',input('room',s.room,'maxlength="40"')), 'Speichern',current?btn('Entfernen','delete-entry',{key:'trash',style:'danger',id:s.id}):'');
-  onSave(f,value=>{
-    const edited={...value,day:Number(value.day)};
-    if (current) Object.assign(s,edited); else data.schedule.push({...edited,id:uid()});
-    prefs.subject=value.subject; prefs.classId=value.classId; pickLesson(); remember(); persist(); render();
-  });
-}
-function editTopic() {
-  const f=modal('Thema anlegen',field('Fach',select('subject',Object.entries(subjects).map(([id,s])=>opt(id,s.name,prefs.subject)).join('')))+field('Themenname',input('name','','required maxlength="70"')));
-  onSave(f,v=>{
-    const name=v.name.trim();
-    if (!name) throw Error('Gib einen Themennamen ein.');
-    if (topics(v.subject).some(t=>t.name.toLowerCase()===name.toLowerCase())) throw Error('Dieses Thema existiert bereits.');
-    const t={...v,name,id:uid()};
-    data.topics.push(t);
-    prefs.subject=v.subject; topicFilter=t.id;
-    pickLesson(); remember(); persist(); render();
-  });
-}
-function editQuestion(q) {
-  if (!topics().length) { editTopic(); return; }
-  const f=modal(q?'Aufgabe bearbeiten':'Aufgabe anlegen',field('Thema',select('topic',topics().map(t=>opt(t.id,t.name,q?.topic||topicFilter)).join('')))+
-    field('Aufgabentyp',select('type',[['choice','Auswahlfrage'],['text','Texteingabe'],['math','Rechenaufgabe']].map(([id,label])=>opt(id,label,q?.type||'choice')).join('')))+
-    field('Aufgabe',area('prompt',q?.prompt,'required maxlength="500"'))+field('Richtige Antwort',input('answer',q?.answer,'required maxlength="150"'))+
-    '<div data-choice>'+field('Falsche Auswahlmöglichkeiten, je eine pro Zeile',area('distractors',q?.options.filter(x=>x!==q.answer).join('\n'),'maxlength="600"'))+'</div>'+
-    '<label data-math class="row"><input type="checkbox" name="reduced" '+(q?.reduced?'checked':'')+'> Vollständig gekürzten Bruch verlangen</label>'+
-    field('Erklärung oder Beispielsatz (optional)',area('explanation',q?.explanation,'maxlength="400"')));
-  const sync=()=>{
-    f.querySelector('[data-choice]').hidden=f.type.value!=='choice';
-    f.querySelector('[data-math]').hidden=f.type.value!=='math';
-  };
-  f.type.onchange=sync; sync();
-  onSave(f,value=>{
-    const answer=value.answer.trim(), prompt=value.prompt.trim();
-    if (!answer || !prompt) throw Error('Gib eine Aufgabe und ihre Lösung ein.');
-    const options=value.type==='choice'?[...new Set([answer,...value.distractors.split('\n').map(s=>s.trim()).filter(Boolean)])]:[];
-    if (value.type==='choice' && (options.length<2 || options.length>6 || options.some(item=>item.length>150))) throw Error('Gib eine bis fünf unterschiedliche falsche Antworten mit jeweils höchstens 150 Zeichen an.');
-    if (value.type==='math' && !fraction(answer)) throw Error('Gib eine Zahl oder einen Bruch als Lösung ein.');
-    if (value.type==='math' && value.reduced && !accepts({type:'math',answer,reduced:true},answer)) throw Error('Gib den vollständig gekürzten Bruch als richtige Antwort ein.');
-    const n={id:q?.id||uid(),topic:value.topic,type:value.type,prompt,answer,options,explanation:value.explanation.trim(),reduced:value.type==='math' && !!value.reduced,
-      aliases:q?.answer===answer?q.aliases||[]:[]};
-    if(q) Object.assign(q,n); else data.questions.unshift(n);
-    persist(); render(); notify('Aufgabe gespeichert');
+    render();
   });
 }
 function slide() {
@@ -247,18 +150,21 @@ function slideMarkup(s) {
   return '<div class="slide-content">'+(s.text?'<p>'+e(s.text)+'</p>':'')+slideImage(s.image)+(s.question?'<div class="stack"><h2 class="question">'+e(s.question.prompt)+'</h2>'+optionsDisplay(s.question.options)+'</div>':'')+'</div>';
 }
 function lessonSwitch() {
-  const list=data.lessons.filter(l=>l.subject===prefs.subject && (!prefs.classId || l.classId===prefs.classId));
-  return '<select class="control" data-change="board-lesson" aria-label="Stunde für die Tafel">'+opt('','Stunde wählen',prefs.lessonId)+list.map(l=>opt(l.id,l.title,prefs.lessonId)).join('')+'</select>';
+  return '<select class="control board-select" data-change="board-lesson" aria-label="Tafel auswählen">'+data.lessons.map(l=>opt(l.id,l.title,lesson()?.id)).join('')+'</select>';
 }
 function boardView() {
   const l=lesson(), s=slide();
   const content = review || s ? '<div class="card board-surface stack"><div class="row spread"><h2>'+e(review?.title||s.title)+'</h2><div class="row">'+(review?btn('Zurück zu den Folien','clear-review'):btn('Folie bearbeiten','edit-slide',{key:'pencil'}))+'</div></div>'+
     slideMarkup(safeSlide(s))+(review?'':'<div class="row toolbar" aria-label="Zeichenwerkzeuge"><label class="row small">Farbe <input type="color" data-change="pen-color" aria-label="Stiftfarbe" value="'+pen.color+'"></label><label class="row small">Stärke <select class="control" data-change="pen-width" aria-label="Stiftstärke">'+[2,4,8,14].map(n=>opt(n,n+' px',pen.width)).join('')+'</select></label>'+
     '<button class="btn '+(pen.erase?'soft':'')+'" data-action="eraser" aria-pressed="'+pen.erase+'">Radiergummi</button>'+btn('Rückgängig','undo-ink',{key:'undo'})+btn('Tafel leeren','clear-ink',{key:'trash',style:'danger'})+'</div><canvas class="ink" aria-label="Freie Schreibfläche für Finger und Stift"></canvas>')+'</div>' :
-    '<div class="card empty">'+(l?'Lege die erste Folie dieser Stunde an.':'Wähle eine Stunde oder lege eine neue an.')+'</div>';
-  return head('Digitale Tafel','Bereite Folien vor, schreibe frei und präsentiere im Querformat.',(l||review?btn('Präsentation starten','present',{key:'play',style:l?.id===host?.lessonId?'':'primary'}):'')+
-    (host?.lessonId && l?.id===host.lessonId && !review?btn('Folie an Klasse senden','send-board',{key:'board',style:'primary'}):'')+(!l?btn('Neue Stunde','new-lesson',{key:'plus'}):''))+filters(true)+
-    '<div class="filters">'+lessonSwitch()+'</div><div class="board-layout"><aside class="card card-pad stack"><div class="row spread"><h2>Folien</h2>'+btn('Folie hinzufügen','new-slide',{key:'plus',disabled:!l})+'</div><div class="slides">'+(l?.slides||[]).map((item,i)=>'<button class="btn slide-option" data-action="select-slide" data-id="'+e(item.id)+'" aria-pressed="'+(s?.id===item.id&&!review)+'">'+(i+1)+' · '+e(item.title)+'</button>').join('')+'</div>'+
+    '<div class="card empty">'+(l?'Füge eine Folie hinzu.':'Lege eine Tafel an, um loszulegen.')+'</div>';
+  const shared=l && host?.lessonId===l.id;
+  const actions=(s||review?btn('Präsentieren','present',{key:'board'}):'')+
+    (shared&&!review?btn('Folie an Klasse senden','send-board',{key:'board',style:'primary'}):
+      l?btn('Live-Stunde eröffnen','open-lesson-room',{key:'play',style:'primary'}):'');
+  return head('Tafel','',actions)+'<div class="filters board-tools">'+
+    (l?lessonSwitch()+btn('Umbenennen','rename-board',{key:'pencil',style:'quiet'}):'')+btn('Neue Tafel','new-board',{key:'plus'})+
+    '</div><div class="board-layout"><aside class="card card-pad stack"><div class="row spread"><h2>Folien</h2>'+btn('Folie hinzufügen','new-slide',{key:'plus',disabled:!l})+'</div><div class="slides">'+(l?.slides||[]).map((item,i)=>'<button class="btn slide-option" data-action="select-slide" data-id="'+e(item.id)+'" aria-pressed="'+(s?.id===item.id&&!review)+'">'+(i+1)+' · '+e(item.title)+'</button>').join('')+'</div>'+
     (s && !review?'<div class="row">'+btn('','move-up',{key:'up',style:'square',disabled:l.slides[0]===s})+btn('','move-down',{key:'down',style:'square',disabled:l.slides.at(-1)===s})+'</div>':'')+'<div style="border-top:1px solid var(--line);padding-top:12px" class="stack"><div class="row spread"><strong>Tafel-Timer</strong><span class="timer" data-timer></span></div>'+select('duration',[60,120,180,300,600,900].map(n=>opt(n,n/60+' Min.',phaseTime)).join(''),'class="control" data-change="timer" aria-label="Timerdauer"')+'<div class="row">'+btn(timerEnd?'Neu starten':'Starten','timer-play',{key:'clock'})+(timerEnd?btn('Stoppen','timer-stop'): '')+'</div></div></aside>'+content+'</div>';
 }
 function editSlide(s) {
@@ -394,7 +300,7 @@ function changeSlide(direction) {
 function projectionSlideView() {
   const s=slideProjection;
   return '<main class="projection"><section class="projection-content">'+(s?'<h1>'+e(s.title)+'</h1>'+slideMarkup(s)+(s.ink.length?'<canvas class="ink" aria-label="Tafelzeichnung"></canvas>':'')+(s.timerEnd?'<span class="timer" data-timer></span>':'')+
-    '<div class="row projection-nav">'+(moveChannel?btn('Zurück','screen-prev',{disabled:!s.hasPrev})+btn('Weiter','screen-next',{disabled:!s.hasNext}):'')+btn('Vollbild','fullscreen',{key:'expand'})+'</div>':'<h1>Digitale Tafel</h1><p>Öffne die Präsentation aus der Stundenplanung.</p>')+'</section></main>';
+    '<div class="row projection-nav">'+(moveChannel?btn('Zurück','screen-prev',{disabled:!s.hasPrev})+btn('Weiter','screen-next',{disabled:!s.hasNext}):'')+btn('Vollbild','fullscreen',{key:'expand'})+'</div>':'<h1>Digitale Tafel</h1><p>Öffne die Präsentation über die Tafel.</p>')+'</section></main>';
 }
 function tickClock() {
   const shared=app.querySelector('[data-shared-timer]');
@@ -415,7 +321,7 @@ function gameName(mode,subject=prefs.subject) {
 }
 function poolForGame() { return data.questions.filter(q=>q.topic===gameConfig.topic); }
 function syncGameTopic() {
-  if (!topics().some(t=>t.id===gameConfig.topic)) gameConfig.topic=lesson()?.topic || topics()[0]?.id || '';
+  if (!topics().some(t=>t.id===gameConfig.topic)) gameConfig.topic=topics().find(t=>t.id===lesson()?.topic)?.id || topics()[0]?.id || '';
 }
 function invite(code) {
   const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
@@ -442,12 +348,28 @@ function bars(values,total) {
 function solutionMarkup(s) {
   return s.solution?'<div class="notice stack"><strong>Lösung · '+e(s.solution.answer)+'</strong>'+(s.solution.explanation?'<p>'+e(s.solution.explanation)+'</p>':'')+'</div>'+bars(s.distribution,s.responses):'';
 }
+const number = new Intl.NumberFormat('de-DE');
+function pointChip(points) {
+  return '<span class="point-chip" aria-label="Deine Punkte: '+points+'">'+icon('chart')+'<strong>'+number.format(points)+'</strong> <span>Punkte</span></span>';
+}
+function scoreRules(mode) {
+  const values = mode==='plain'?[]:[POINTS.answer+' pro richtiger Antwort'];
+  if (['plain','fleet'].includes(mode)) values.push(POINTS.hit+' pro Treffer',POINTS.sink+' zusätzlich pro versenktem Schiff');
+  return values.join(' · ');
+}
+function scoreboard(s,teacher=false) {
+  if (!s.ranking?.length) return '';
+  const rows=s.ranking.map(({rank,name,points})=>'<li class="score-row"><span class="score-place" aria-label="Platz '+rank+'">'+rank+'</span><strong>'+e(name)+'</strong><span class="score-value">'+number.format(points)+' <small>Pkt.</small></span></li>').join('');
+  return '<section class="scoreboard stack" aria-label="Punktestand"><div class="row spread"><h2>Punktestand</h2>'+
+    (teacher?btn(s.showScores?'Punktestand ausblenden':'Punktestand teilen','share-scores',{key:'chart',style:s.showScores?'':'soft'}):'')+
+    '</div><ol class="score-list" aria-label="Rangliste">'+rows+'</ol></section>';
+}
 function roomHostView() {
   const s=state;
   if (!s || s.code!==host?.code) return '<div class="card card-pad stack"><h2>Spielraum '+e(host.code)+'</h2><p class="'+(offline?'error':'muted')+'">'+e(offline || 'Spielraum wird geladen …')+'</p>'+btn('Raum schließen','forget-room',{style:'quiet'})+'</div>';
-  if (s.stage==='ended') return '<div class="card card-pad stack"><div class="row spread"><h2>Auswertung</h2>'+tag(s.mode==='lesson'?'Stunde beendet':'Runde beendet','neutral')+'</div><p class="muted small">'+e(s.title)+' · '+subjects[s.subject].name+'</p>'+
-    (s.results.length?'<div class="list">'+s.results.map(q=>'<div class="item"><div class="grow"><h3>'+e(q.prompt)+'</h3><p>'+q.right+' richtig · '+(q.total-q.right)+' falsch · '+q.total+' Antworten</p></div>'+btn('Auf die Tafel','review-question',{key:'board',id:q.id})+'</div>').join('')+'</div>':'<p class="muted">In dieser Runde wurden keine Lernaufgaben beantwortet.</p>')+
-    '<div class="row">'+btn(s.mode==='lesson'?'Zur Stundenplanung':'Neue Runde vorbereiten','forget-room',{key:s.mode==='lesson'?'plan':'plus',style:'primary'})+'</div></div>';
+  if (s.stage==='ended') return '<div class="card card-pad stack"><div class="row spread"><h2>Auswertung</h2>'+tag(s.mode==='lesson'?'Stunde beendet':'Runde beendet','neutral')+'</div><p class="muted small">'+e(s.title)+' · '+subjects[s.subject].name+'</p>'+scoreboard(s,true)+
+    (s.results.length?'<details><summary>Antworten im Detail</summary><div class="list result-details">'+s.results.map(q=>'<div class="item"><div class="grow"><h3>'+e(q.prompt)+'</h3><p>'+q.right+' richtig · '+(q.total-q.right)+' falsch · '+q.total+' Antworten</p></div>'+btn('Auf die Tafel','review-question',{key:'board',id:q.id})+'</div>').join('')+'</div></details>':'')+
+    '<div class="row">'+btn(s.mode==='lesson'?'Zur Tafel':'Neue Runde vorbereiten','forget-room',{key:s.mode==='lesson'?'board':'plus',style:'primary'})+'</div></div>';
   const err='<p class="error" role="alert">'+e(offline)+'</p>';
   const gameLabel='<p class="muted small">'+e(subjects[s.subject].name)+' · '+e(s.title)+'</p>';
   const foot='<div class="row">'+btn('Auf der Tafel zeigen','project-room',{key:'board'})+btn('Runde beenden','end-room',{style:'quiet danger'})+'</div>';
@@ -463,7 +385,7 @@ function roomHostView() {
   const next=s.stage==='open'?btn('Frage schließen','host-close',{style:'primary'}):s.stage==='closed'?btn('Lösung und Verteilung zeigen','host-reveal',{style:'primary'}):
     s.number<s.total?btn('Nächste Frage','host-next',{style:'primary'}):btn('Auswertung öffnen','host-end',{style:'primary',key:'chart'});
   return '<div class="card card-pad stack"><div class="row spread"><h2>Frage '+s.number+' von '+s.total+'</h2>'+tag(roomStages[s.stage])+'</div>'+gameLabel+'<h3 class="question">'+e(s.question.prompt)+'</h3>'+
-    (s.solution?solutionMarkup(s):optionsDisplay(s.question.options))+'<p class="connection">'+s.responses+' '+(s.responses===1?'Antwort':'Antworten')+' · '+s.connected+' verbunden</p><div>'+next+'</div>'+foot+err+'</div>';
+    (s.solution?solutionMarkup(s):optionsDisplay(s.question.options))+'<p class="connection">'+s.responses+' '+(s.responses===1?'Antwort':'Antworten')+' · '+s.connected+' verbunden</p><div>'+next+'</div>'+scoreboard(s,true)+foot+err+'</div>';
 }
 function boardPresentation(board) {
   if (!board) return '<h1>Digitale Tafel</h1>';
@@ -479,16 +401,16 @@ function lessonInvite(s) {
 }
 function lessonRoomView() {
   const s=state;
-  if (!host?.lessonId) return head('Live-Stunde')+'<div class="card empty">Öffne eine vorbereitete Stunde in der Stundenplanung. '+btn('Zur Stundenplanung','nav',{id:'plan'})+'</div>';
+  if (!host?.lessonId) return head('Live-Stunde')+'<div class="card empty">Wähle eine Tafel für die Live-Stunde. '+btn('Zur Tafel','nav',{id:'board'})+'</div>';
   if (!s || s.code!==host.code) return head('Live-Stunde')+roomHostView();
   if (s.stage==='ended') return head(s.title,'Die Live-Stunde ist beendet.')+roomHostView();
   const l=liveLesson();
-  const info=subjects[s.subject].name+(klass(l?.classId)?.name?' · '+klass(l.classId).name:'');
+  const info=subjects[s.subject].name;
   const err='<p class="error" role="alert">'+e(offline)+'</p>';
   const footer='<div class="row">'+btn('Beitritt projizieren','project-room',{key:'board'})+
     btn('Stunde beenden','end-lesson',{style:'quiet danger'})+'</div>';
   if (s.stage==='lobby') return head(s.title,info,'','Live-Stunde')+'<section class="card card-pad stack"><h2>iPads verbinden</h2>'+
-    '<p class="muted">Lass die Klasse den QR-Code scannen oder den Raumcode bei „Ich spiele mit“ eingeben.</p>'+(browserMode?'<p class="muted small">Lass diesen Tab während der Stunde geöffnet.</p>':'')+lessonInvite(s)+
+    '<p class="muted">Lass die Klasse den QR-Code scannen oder den Raumcode über „Beitreten“ eingeben.</p>'+(browserMode?'<p class="muted small">Lass diesen Tab während der Stunde geöffnet.</p>':'')+lessonInvite(s)+
     '<div class="row">'+btn('Unterricht starten','start-lesson',{key:'play',style:'primary'})+'</div>'+footer+err+'</section>';
   const label=head(s.title,info,btn('iPads einladen','lesson-invite',{key:'link'})+btn('Stunde beenden','end-lesson',{style:'danger'}),'Live-Stunde');
   const connected='<span class="tag ok" role="status">'+s.connected+' verbunden</span>';
@@ -498,7 +420,7 @@ function lessonRoomView() {
     return label+'<section class="card card-pad stack"><div class="row spread">'+tag(roomStages[s.stage])+connected+'</div>'+
       '<h2 class="question">'+e(s.question.prompt)+'</h2>'+(s.solution?solutionMarkup(s):optionsDisplay(s.question.options))+
       '<p class="connection">'+s.responses+' '+(s.responses===1?'Antwort':'Antworten')+'</p>'+
-      '<div class="row">'+next+(s.stage!=='open'?btn('Zurück zur Tafel','return-shared-board',{key:'board',style:next?'':'primary'}):'')+'</div>'+err+'</section>';
+      '<div class="row">'+next+(s.stage!=='open'?btn('Zurück zur Tafel','return-shared-board',{key:'board',style:next?'':'primary'}):'')+'</div>'+scoreboard(s,true)+err+'</section>';
   }
   const slides=l?.slides || [];
   const onAir=slides.findIndex(slide=>slide.id===s.board?.id);
@@ -512,41 +434,45 @@ function lessonRoomView() {
     btn('Tafel bearbeiten','edit-live-board',{key:'pencil',disabled:!l})+btn('Tafel projizieren','project-room',{key:'board'})+
     '<div class="stack live-task-tools"><h2>Mitmach-Aufgabe</h2>'+
     (task?field('Aufgabe wählen',select('live-task',s.tasks.map(t=>opt(t.id,t.prompt,task.id)).join(''),'data-change="lesson-task"'))+
-      btn('Aufgabe an iPads senden','ask-lesson',{key:'play',id:task.id,style:'primary'}):'<p class="muted small">Verknüpfe in der Planung ein Thema mit Aufgaben oder hänge eine Aufgabe an eine Folie.</p>')+'</div></aside></div>';
+      btn('Aufgabe an iPads senden','ask-lesson',{key:'play',id:task.id,style:'primary'}):'<p class="muted small">Füge einer Folie eine Aufgabe hinzu.</p>')+'</div></aside></div>';
 }
 function lessonStudentView(s) {
   const full=document.fullscreenElement || document.webkitFullscreenElement || navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   const controls='<header class="lesson-student-bar"><div class="row">'+tag(subjects[s.subject].name)+
-    '<span class="small muted">'+e(s.title)+'</span></div>'+(s.stage!=='ended'&&!full?btn('Vollbild','fullscreen',{key:'expand',style:'soft'}):'')+'</header>';
+    '<span class="small muted">'+e(s.title)+'</span></div><div class="row">'+(s.stage!=='lobby'?pointChip(s.points):'')+
+    (s.stage!=='ended'&&!full?btn('Vollbild','fullscreen',{key:'expand',style:'soft'}):'')+'</div></header>';
   const error='<p class="error" role="alert">'+e(offline)+'</p>';
   let content;
   if (s.stage==='lobby') content='<section class="lesson-wait stack"><p class="connection" role="status">● Verbunden · Warte auf den Start</p>'+
     '<h1>'+e(s.title)+'</h1><p class="muted">Die Tafel erscheint, sobald deine Lehrkraft die Stunde startet.</p>'+
     (!full?'<div>'+btn('Unterricht im Vollbild öffnen','fullscreen',{key:'expand',style:'primary'})+'</div>':'')+'</section>';
   else if (s.stage==='teaching') content='<section class="lesson-presentation stack">'+boardPresentation(s.board)+'</section>';
-  else if (s.stage==='ended') content='<section class="lesson-wait stack"><h1>Stunde beendet</h1><p>Deine Lehrkraft hat die Stunde beendet.</p><div>'+
+  else if (s.stage==='ended') content='<section class="lesson-wait stack"><h1>Stunde beendet</h1><p>Deine Lehrkraft hat die Stunde beendet.</p>'+scoreboard(s)+'<div>'+
     btn('Zur Startseite','home',{style:'primary'})+'</div></section>';
   else content='<section class="lesson-presentation lesson-answer stack">'+tag('Mitmach-Aufgabe','neutral')+'<h1 class="question">'+e(s.question.prompt)+'</h1>'+
     (s.stage==='revealed'?solutionMarkup(s):s.stage==='closed'?'<p class="muted">Frage geschlossen. Warte auf die Tafel oder die Lösung.</p>':
-      s.answered?'<p class="connection" role="status">✓ Antwort abgegeben</p>':answerForm(s.question))+'</section>';
+      s.answered?'<p class="connection" role="status">✓ Antwort abgegeben</p>':answerForm(s.question))+scoreboard(s)+'</section>';
   return '<main class="lesson-student">'+controls+error+'<div class="lesson-student-content">'+content+'</div></main>';
 }
 function gamesView() {
   syncGameTopic();
-  if (host?.lessonId) return head('Lernspiele','Kehre für Tafel und Mitmach-Aufgaben in die laufende Stunde zurück.',btn('Zur Live-Stunde','resume-room',{key:'board',style:'primary'}))+filters();
-  if (host) return head('Lernspiele','Leite die laufende Runde und gib Ergebnisse für die Tafel frei.')+filters()+roomHostView();
+  if (host?.lessonId) return head('Spiele')+'<section class="card card-pad stack"><h2>Live-Stunde läuft</h2><p class="muted">Mitmach-Aufgaben kannst du direkt im Live-Raum starten.</p><div>'+
+    btn('Zur Live-Stunde','resume-room',{key:'board',style:'primary'})+'</div></section>';
+  if (host) return head('Spiele')+roomHostView();
   const pool=poolForGame();
-  const preview=pool[0];
-  const cards=[['quiz','Klassenquiz','Eine Aufgabe für die ganze Klasse. Sammle Antworten und zeige die Lösung auf der Tafel.','chart'],
-    ['fleet',gameName('fleet'),'Löse im Zweierteam Lernaufgaben und erspiele dir Schüsse auf die gegnerische Flotte.','game'],
-    ['plain',gameName('plain'),'Spielt zu zweit mit denselben Spielfeldern und ohne Lernaufgaben.','game']].map(([mode,title,desc,key])=>
-    '<article class="card stack '+(gameConfig.mode===mode?'selected':'')+'"><div class="tile">'+icon(key)+'</div><h2>'+e(title)+'</h2><p class="muted small">'+e(desc)+'</p>'+btn(gameConfig.mode===mode?'Ausgewählt':'Auswählen','select-game',{style:gameConfig.mode===mode?'soft':'',id:mode,key:gameConfig.mode===mode?'check':''})+'</article>').join('');
-  return head('Lernspiele','Wähle ein Spiel und starte einen Raum für deine Klasse.')+filters()+
-    '<div class="layout"><div class="game-cards">'+cards+'</div><section class="card card-pad stack"><h2>'+e(gameName(gameConfig.mode))+'</h2><span>'+subjectLabel(prefs.subject)+'</span>'+
+  const cards=[['quiz','Klassenquiz','Alle spielen um Punkte.','chart'],
+    ['fleet',gameName('fleet'),'Duelle mit Fragen und Treffern.','game'],
+    ['plain',gameName('plain'),'Duelle mit Punkten für Treffer.','game']].map(([mode,title,desc,key])=>
+    '<button type="button" class="game-option" data-action="select-game" data-id="'+mode+'" aria-pressed="'+(gameConfig.mode===mode)+'">'+
+    '<span class="tile">'+icon(key)+'</span><span class="game-option-text"><strong>'+e(title)+'</strong><span>'+e(desc)+'</span></span>'+
+    (gameConfig.mode===mode?icon('check'):'')+'</button>').join('');
+  return head('Spiele')+filters()+
+    '<div class="layout"><div class="game-picker" aria-label="Spiel wählen">'+cards+'</div><section class="card card-pad stack"><h2>'+e(gameName(gameConfig.mode))+'</h2>'+
+    '<p class="score-rule">'+e(scoreRules(gameConfig.mode))+'</p>'+
     (gameConfig.mode!=='plain'?field('Thema',select('game-topic',topics().map(t=>opt(t.id,t.name,gameConfig.topic)).join(''),'data-change="game-topic"'))+
-      (preview?'<div class="notice"><div class="eyebrow">Beispielaufgabe</div><p>'+e(preview.prompt)+'</p></div><p class="muted small">'+pool.length+' '+(pool.length===1?'Aufgabe':'Aufgaben')+' im Thema</p>':'<p class="muted small">Füge dem Thema in der Bibliothek eine Aufgabe hinzu.</p>'):'')+
+      '<p class="muted small">'+pool.length+' '+(pool.length===1?'Frage':'Fragen')+'</p>':'')+
     (gameConfig.mode==='fleet'?field('Antwortzeit pro Zug',select('seconds',[15,30,45,60,90].map(t=>opt(t,t+' Sekunden',gameConfig.seconds)).join(''),'data-change="game-seconds"')):'')+
-    btn('Beitritt öffnen','create-room',{style:'primary',key:'play',disabled:gameConfig.mode!=='plain'&&!pool.length})+'<p class="error" role="alert">'+e(offline)+'</p></section></div>';
+    btn('Spielraum öffnen','create-room',{style:'primary',key:'play',disabled:gameConfig.mode!=='plain'&&!pool.length})+'<p class="error" role="alert">'+e(offline)+'</p></section></div>';
 }
 function answerForm(q,{choiceAction='quiz-choice'}={}) {
   if(q.options.length) return '<div class="choices">'+q.options.map(value=>btn(value,choiceAction,{style:'choice',id:value})).join('')+'</div>';
@@ -562,7 +488,7 @@ function joinView() {
     '<p class="error" id="join-error" role="alert">'+e(offline)+'</p><button class="btn primary" type="submit">Beitreten</button></form>'+(!read('kd-tutorial',false)?btn('Tutorial ansehen','help',{key:'help',style:'quiet'}):'')+'</div>');
 }
 function homeView() {
-  return stage(head('Willkommen bei KlassenDeck','Plane, präsentiere und spiele im Unterricht.')+'<div class="role-grid"><section class="card stack"><div class="tile">'+icon('plan')+'</div><h2>Ich unterrichte</h2><p class="muted">Öffne die Stundenplanung, bereite deine Tafel vor und starte Lernspiele.</p>'+btn('Ich unterrichte','teach',{style:'primary',key:'plan'})+'</section><section class="card stack"><div class="tile">'+icon('join')+'</div><h2>Ich spiele mit</h2><p class="muted">Tritt mit dem Raumcode deiner Lehrkraft bei.</p>'+btn('Ich spiele mit','join',{key:'join'})+'</section></div>');
+  return stage(head('KlassenDeck')+'<div class="role-grid"><section class="card stack"><div class="tile">'+icon('plan')+'</div><h2>Ich unterrichte</h2><p class="muted">Öffne die Tafel oder starte ein Spiel.</p>'+btn('Ich unterrichte','teach',{style:'primary',key:'plan'})+'</section><section class="card stack"><div class="tile">'+icon('join')+'</div><h2>Ich spiele mit</h2><p class="muted">Tritt mit dem Raumcode deiner Lehrkraft bei.</p>'+btn('Ich spiele mit','join',{key:'join'})+'</section></div>');
 }
 function battleGrid(g,own=false) {
   const shots=own?g.incoming:g.shots;
@@ -580,7 +506,8 @@ function fleetView(s) {
   const g=s.game;
   const event=g.event;
   const banner = event ? {right:'Richtig! Wähle dein Zielfeld.',wrong:'Falsche Antwort',timeout:'Zeit abgelaufen',miss:'Wasser',hit:'Treffer!',sunk:'Schiff versenkt!'}[event.kind]:'';
-  const notice=banner?'<div class="notice" role="status"><strong>'+banner+'</strong>'+(event.answer?'<p>Lösung · '+e(event.answer)+'</p>':'')+(event.explanation?'<p>'+e(event.explanation)+'</p>':'')+'</div>':'';
+  const gained=event?.byYou ? {right:POINTS.answer,hit:POINTS.hit,sunk:POINTS.hit+POINTS.sink}[event.kind] : 0;
+  const notice=banner?'<div class="notice" role="status"><strong>'+banner+(gained?' · +'+gained+' Punkte':'')+'</strong>'+(event.answer?'<p>Lösung · '+e(event.answer)+'</p>':'')+(event.explanation?'<p>'+e(event.explanation)+'</p>':'')+'</div>':'';
   if (g.phase==='over') return '<div class="card center-card stack"><h1>'+ (g.won?'Du hast gewonnen!':'Die Partie ist vorbei.')+'</h1>'+notice+'</div>';
   if (g.question && Date.now()>=feedbackUntil) return '<div class="stack game-question"><div class="row spread">'+tag('Du bist dran · Antworte','ok')+'<strong class="timer-line" data-countdown></strong></div>'+notice+'<h1 class="question">'+e(g.question.prompt)+'</h1>'+answerForm(g.question,{choiceAction:'fleet-choice'})+'</div>';
   const status=g.myTurn?(g.phase==='question'?'Du bist dran · Die nächste Aufgabe folgt':'Du bist dran · Wähle ein Zielfeld'):'Warte auf '+g.opponent;
@@ -590,7 +517,9 @@ function liveView() {
   const s=state;
   if (s?.mode==='lesson') return lessonStudentView(s);
   if (!s) return stage('<div class="card center-card stack"><h1>Spielraum</h1><p class="muted">'+e(offline||'Verbindung wird aufgebaut …')+'</p>'+btn('Zum Beitritt','join')+'</div>');
-  const meta='<div class="row spread"><div class="row">'+tag(subjects[s.subject].name)+tag(s.title,'neutral')+'</div>'+tag('Raum '+s.code,'neutral')+'</div>';
+  const points=s.game?'<div class="duel-score">'+pointChip(s.points)+'<span class="opponent-score"><strong>'+e(s.game.opponent)+'</strong> '+number.format(s.game.opponentPoints)+' Pkt.</span></div>':pointChip(s.points);
+  const meta='<div class="row spread"><div class="row">'+tag(subjects[s.subject].name)+tag(s.title,'neutral')+'</div>'+
+    (s.stage==='lobby'?tag('Raum '+s.code,'neutral'):points)+'</div>';
   let content;
   if (s.stage==='lobby') content='<div class="card center-card stack"><p class="connection">● Verbunden · Warte auf den Start</p><h1>'+e(s.title)+'</h1><p class="muted">Sobald deine Lehrkraft startet, geht es hier los.</p></div>';
   else if (s.stage==='ended' && s.game?.phase!=='over') content='<div class="card center-card stack"><h1>Runde beendet</h1><p>Deine Lehrkraft hat die Runde beendet.</p>'+btn('Zur Startseite','home',{style:'primary'})+'</div>';
@@ -598,7 +527,7 @@ function liveView() {
   else if (s.mode==='quiz' && s.stage!=='ended') content='<section class="card card-pad stack">'+tag('Frage '+s.number,'neutral')+'<h1 class="question">'+e(s.question.prompt)+'</h1>'+
     (s.stage==='revealed'?solutionMarkup(s):s.stage==='closed'?'<p class="muted">Frage geschlossen. Warte auf die Lösung.</p>':s.answered?'<p class="connection" role="status">✓ Antwort abgegeben</p><p class="muted">Warte, bis die Frage geschlossen wird.</p>':answerForm(s.question))+'</section>';
   else content='<div class="card center-card stack"><h1>Runde läuft</h1><p>Aktiviere deine ursprüngliche Browser-Sitzung, um mitzuspielen.</p></div>';
-  return stage('<div class="stack">'+meta+'<p class="error" role="alert">'+e(offline)+'</p>'+content+'</div>');
+  return stage('<div class="stack">'+meta+'<p class="error" role="alert">'+e(offline)+'</p>'+content+scoreboard(s)+'</div>');
 }
 function screenRoomView() {
   const s=state;
@@ -613,6 +542,7 @@ function screenRoomView() {
     } else if (s.stage==='open'||s.stage==='closed'||s.stage==='revealed') {
       content=meta+'<h1 class="question">'+e(s.question.prompt)+'</h1>'+(s.solution?solutionMarkup(s):optionsDisplay(s.question.options))+(s.stage==='closed'?'<p>Frage geschlossen</p>':'');
     } else content=meta+'<h1>'+e(roomStages[s.stage])+'</h1>';
+    if (s.ranking && hash.get('view')!=='invite') content+=scoreboard(s);
     if (offline) content+='<p class="error">'+e(offline)+'</p>';
   }
   return '<main class="projection"><div class="projection-content">'+content+'<div class="projection-nav">'+btn('Vollbild','fullscreen',{key:'expand'})+'</div></div></main>';
@@ -626,7 +556,7 @@ function tutorialView() {
   return stage('<div class="card center-card stack">'+tag('Übung · Demo')+body+btn('Überspringen','tutorial-finish',{style:'quiet'})+'</div>');
 }
 function render() {
-  const localViews={plan:planner,classes:classesView,schedule:scheduleView,library:libraryView,board:boardView,games:gamesView,'lesson-room':lessonRoomView};
+  const localViews={board:boardView,games:gamesView,'lesson-room':lessonRoomView};
   const standalone={home:homeView,join:joinView,live:liveView,screen:screenRoomView,projection:projectionSlideView,tutorial:tutorialView};
   app.innerHTML=teacherView()?shell(localViews[page]()):(standalone[page]||homeView)();
   if (page==='board' && !review && slide()) {
@@ -828,48 +758,10 @@ function openLessonRoom() {
   } else void createRoom(l);
 }
 const actions = {
-  home:()=>setPage('home'),teach:()=>setPage(prefs.view||'plan'),nav:id=>{if(id==='board') goToBoard(); else setPage(id);},
+  home:()=>setPage('home'),teach:()=>setPage('board'),nav:id=>{if(id==='board') goToBoard(); else setPage(id);},
   join:beginJoin,help:()=>beginTutorial(page),cancel:()=>dialog.close(),
-  subject:id=>{
-    prefs.subject=id; topicFilter=''; gameConfig.topic=''; review=null;
-    pickLesson(); remember(); render();
-  },
-  'new-lesson':()=>editLesson(),
-  'edit-lesson':id=>editLesson(data.lessons.find(l=>l.id===id)),
-  'select-lesson':id=>{prefs.lessonId=id;selectedSlide='';remember();render();},
-  'copy-lesson':()=>{
-    const source=lesson();
-    if (!source) return;
-    const l=structuredClone(source);
-    l.title+=' (Kopie)'; l.id=uid();
-    for (const s of l.slides) {
-      const next=uid();
-      if (storedInk[s.id]?.length) storeInk(next,structuredClone(storedInk[s.id]));
-      s.id=next;
-    }
-    data.lessons.unshift(l); prefs.lessonId=l.id;selectedSlide='';
-    persist(); remember(); render(); notify('Stunde kopiert');
-  },
-  'new-class':()=>editClass(),
-  'edit-class':id=>editClass(klass(id)),
-  'class-view':id=>{archived=id==='archived';render();},
-  'archive-class':id=>{
-    const c=klass(id);
-    const run=()=>{
-      c.archived=!c.archived;
-      if(c.archived&&prefs.classId===id){prefs.classId='';pickLesson();remember();}
-      persist();render();
-    };
-    if(c.archived) run();
-    else requireConfirm('Klasse archivieren','Die Klasse wird ins Archiv verschoben. Stunden und Stundenplaneinträge bleiben gespeichert.','Archivieren',run);
-  },
-  'new-entry':id=>editEntry(null,Number(id)||0),
-  'edit-entry':id=>editEntry(data.schedule.find(s=>s.id===id)),
-  'delete-entry':id=>requireConfirm('Eintrag entfernen','Diesen Eintrag aus der Wochenansicht entfernen?','Entfernen',()=>{
-    data.schedule=data.schedule.filter(s=>s.id!==id);persist();render();
-  }),
-  'new-topic':editTopic,'new-question':()=>editQuestion(),'edit-question':id=>editQuestion(data.questions.find(q=>q.id===id)),
-  'open-board':goToBoard,present,
+  subject:id=>{prefs.subject=id;gameConfig.topic='';remember();render();},
+  'new-board':()=>editBoard(), 'rename-board':()=>editBoard(lesson()), present,
   'open-lesson-room':openLessonRoom,'resume-room':()=>setPage(roomPage()),
   'start-lesson':()=>{
     const l=liveLesson();
@@ -891,7 +783,7 @@ const actions = {
   'edit-live-board':()=>{
     const l=liveLesson();
     if (!l) return;
-    prefs.subject=l.subject; prefs.classId=l.classId; prefs.lessonId=l.id;
+    prefs.lessonId=l.id;
     selectedSlide=state?.board?.id||'';
     goToBoard();
   },
@@ -915,7 +807,6 @@ const actions = {
   'screen-prev':()=>moveChannel?.postMessage({id:slideId,direction:-1}),
   'screen-next':()=>moveChannel?.postMessage({id:slideId,direction:1}),
   fullscreen:displayFullscreen,
-  'lesson-game':()=>{gameConfig={mode:'quiz',topic:lesson()?.topic || '',seconds:30};setPage('games');},
   'select-game':id=>{gameConfig.mode=id;render();},
   'create-room':()=>createRoom(),'copy-link':copyInvite,
   'host-start':()=>{
@@ -928,13 +819,14 @@ const actions = {
     roomAction('start',{pairs:assignments});
   },
   'host-close':()=>roomAction('close'),'host-reveal':()=>roomAction('reveal'),'host-next':()=>roomAction('next'),'host-end':()=>roomAction('end'),
+  'share-scores':()=>roomAction('share-scores',{visible:!state.showScores}),
   'end-room':()=>requireConfirm('Runde beenden','Die Geräte der Klasse verlassen danach das laufende Spiel.','Runde beenden',()=>roomAction('end')),
   'forget-room':()=>{
     const wasLesson=Boolean(host?.lessonId);
     host=null;state=null;offline='';pairs={};lastSignature='';lessonTask='';pollScope++;
     localStorage.removeItem('kd-host');
     if (browserTransport) void browserTransport.then(module=>module.forgetBrowserRoom());
-    if (wasLesson) setPage('plan'); else render();
+    if (wasLesson) setPage('board'); else render();
   },
   'project-room':()=>openRoomProjection(),
   'review-question':id=>{
@@ -974,9 +866,7 @@ document.addEventListener('change',ev=>{
   const el=ev.target;
   const {value}=el;
   switch(el.dataset.change){
-    case 'class': prefs.classId=value;pickLesson();remember();render();break;
     case 'board-lesson': prefs.lessonId=value;selectedSlide='';review=null;remember();render();break;
-    case 'topic-filter': topicFilter=value;render();break;
     case 'game-topic': gameConfig.topic=value;render();break;
     case 'lesson-task': lessonTask=value;break;
     case 'live-slide': if(value) shareLiveSlide(value);break;
@@ -1013,6 +903,7 @@ if (!data) {
   catch {app.innerHTML='<main class="standalone"><h1>KlassenDeck</h1><p>Die Beispieldaten konnten nicht geladen werden. Lade die Seite erneut.</p></main>';throw Error('Beispieldaten konnten nicht geladen werden.');}
 }
 if (!subjects[prefs.subject]) prefs.subject='de';
+if (page==='lesson-room' && !host?.lessonId) page='board';
 if (page==='join' && query.get('join')) {
   const previous=read('kd-student-'+query.get('join').toUpperCase());
   if(previous?.token) {student=previous;page='live';}

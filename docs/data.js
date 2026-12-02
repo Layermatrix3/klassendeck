@@ -6,7 +6,6 @@ export const subjects = {
   ma:{name:'Mathematik',short:'MA',fleet:'Zahlenflotte'},
   en:{name:'Englisch',short:'EN',fleet:'Vokabelflotte'}
 };
-export const days = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag'];
 export function uid() { return globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2); }
 
 const topics = [
@@ -25,19 +24,17 @@ export async function examples(){
   const raw = await fetch(new URL('./data/fremdwoerter.json',import.meta.url)).then(res=>res.json());
   const grammar = subjectQuestions('german',2);
   return {
-    classes:[{id:'6a',name:'Klasse 6a',people:'Mila K.\nNoah R.\nSam L.',archived:false},{id:'6b',name:'Klasse 6b',people:'Alex T.\nJona B.',archived:false}],
     topics,
     lessons:[
-      {id:'das',title:'das oder dass?',subject:'de',topic:'dasdass',classId:'6a',
-        goal:'Die Klasse unterscheidet „das“ und „dass“ mit der Ersatzprobe.',material:'Tafel, Übungssätze, Klassenquiz',
-        phases:[{name:'Einstieg',min:5},{name:'Ersatzprobe erarbeiten',min:10},{name:'Gemeinsam üben',min:15},{name:'Klassenquiz und Sicherung',min:15}],
-        slides:[{id:'probe',title:'Die Ersatzprobe',text:'Passt „dieses“, „jenes“ oder „welches“?\nDann schreiben wir „das“.\n\nIch hoffe, ___ du mitspielst.'},{id:'aufgabe',title:'Jetzt seid ihr dran!',text:'Entscheidet: „das“ oder „dass“? Begründet eure Wahl.',question:'q-0'}]},
-      {id:'foreign-lesson',title:'Fremdwörter im Alltag',subject:'de',topic:'foreign',classId:'6a',goal:'Fremdwörter erkennen und aus dem Zusammenhang erklären.',material:'Wortliste',phases:[{name:'Sammeln und zuordnen',min:20},{name:'Besprechen und üben',min:25}],slides:[]},
-      {id:'article-lesson',title:'Artikel und Mehrzahl',subject:'de',topic:'articles',classId:'6a',goal:'Bestimmte Artikel sicher verwenden.',material:'Aufgabenbibliothek',phases:[{name:'Wiederholen und anwenden',min:45}],slides:[]},
-      {id:'fractions-lesson',title:'Brüche kürzen',subject:'ma',topic:'fractions',classId:'6a',goal:'Gleichwertige Brüche erkennen und vollständig kürzen.',material:'Digitale Tafel',phases:[{name:'Einstieg',min:10},{name:'Rechnen und sichern',min:35}],slides:[{id:'bruch',title:'Brüche kürzen',text:'Teile Zähler und Nenner durch dieselbe Zahl.\n\n2/4 = 1/2',question:null}]},
-      {id:'animals-lesson',title:'Animals around us',subject:'en',topic:'animals',classId:'6a',goal:'Fünf Tiernamen auf Englisch verwenden.',material:'Vokabelflotte',phases:[{name:'Aktivieren und üben',min:45}],slides:[{id:'animals-slide',title:'Animals around us',text:'What animals do you know?\n\nA dog, a cat, a rabbit …'}]}
+      {id:'das',title:'das oder dass?',subject:'de',topic:'dasdass',slides:[
+        {id:'probe',title:'Die Ersatzprobe',text:'Passt „dieses“, „jenes“ oder „welches“?\nDann schreiben wir „das“.\n\nIch hoffe, ___ du mitspielst.'},
+        {id:'aufgabe',title:'Jetzt seid ihr dran!',text:'Entscheidet: „das“ oder „dass“? Begründet eure Wahl.',question:'q-0'}
+      ]},
+      {id:'fractions-lesson',title:'Brüche kürzen',subject:'ma',topic:'fractions',
+        slides:[{id:'bruch',title:'Brüche kürzen',text:'Teile Zähler und Nenner durch dieselbe Zahl.\n\n2/4 = 1/2'}]},
+      {id:'animals-lesson',title:'Animals around us',subject:'en',topic:'animals',
+        slides:[{id:'animals-slide',title:'Animals around us',text:'What animals do you know?\n\nA dog, a cat, a rabbit …'}]}
     ],
-    schedule:[{id:'s1',day:0,time:'08:15',room:'B 204',subject:'de',classId:'6a'},{id:'s2',day:1,time:'09:45',room:'B 204',subject:'ma',classId:'6a'},{id:'s3',day:3,time:'10:40',room:'A 106',subject:'en',classId:'6a'}],
     questions:[
       choice('dasdass','Ich hoffe, ___ du mitspielst.','dass',['das','dass'],'„Dass“ leitet einen Nebensatz ein. Die Ersatzprobe passt hier nicht.'),
       ...importQuestions('dasdass',subjectQuestions('dasdass',1).slice(0,7)),
