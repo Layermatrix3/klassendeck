@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+
+<title>KommaSprung · KlassenDeck</title>
+<meta name="theme-color" content="#f5f5f7">
+<link rel="stylesheet" href="../shared/styles/learning.css">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./design.css">
+</head>
+<body>
+
+
+
+<div class="app">
+  <header class="hud">
+    <a class="deck-back" href="../" aria-label="Zur KlassenDeck-Startseite">‹ KlassenDeck</a><span class="logo">Komma<b>,</b>sprung</span>
+    <div class="pill" id="hPlayer" hidden></div>
+    <div class="pill" id="hSatz"><small>Satz</small> –</div>
+    <div class="pill"><div class="hearts" id="hLives" aria-live="polite"></div></div>
+    <div class="pill"><span id="hScore">0</span><small>Punkte</small></div>
+    <div class="pill speed" id="hSpeed" hidden></div>
+    <div class="pill combo" id="hCombo" hidden></div>
+    <span class="sp"></span>
+    <button class="ib" id="bRules" type="button" aria-label="Kommaregeln ansehen">
+      <svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M9 8h6M9 12h5"/></svg>
+    </button>
+    <button class="ib" id="bMusic" type="button" aria-label="Musik an/aus"></button>
+    <button class="ib" id="bSound" type="button" aria-label="Soundeffekte an/aus"></button>
+    <button class="ib" id="bFull" type="button" aria-label="Vollbild">
+      <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+    <button class="ib" id="bPause" type="button" aria-label="Pause" disabled></button>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="cv" aria-label="Spielfeld: Die Figur läuft über einen Satz. Springen setzt ein Komma."></canvas>
+    <div class="rotate">↻ Dreh dein Handy quer, dann siehst du mehr</div>
+  </main>
+
+  <footer class="controls">
+    <button class="jump off" id="bJump" type="button">SPRING!<small>oder einfach aufs Spielfeld tippen</small></button>
+    <p class="keyhint">Springen: <kbd>Leertaste</kbd> oder <kbd>↑</kbd> &nbsp;·&nbsp; Pause: <kbd>P</kbd> &nbsp;·&nbsp; oder klicken</p>
+  </footer>
+</div>
+
+<!-- Geräteauswahl -->
+<div class="overlay" id="ovDevice" hidden>
+  <div class="card">
+    <div class="module-label"><a href="../">‹ KlassenDeck</a><span>DEUTSCH · KOMMAREGELN</span></div><div class="comma-icon" aria-hidden="true">,</div><h1 class="title">Komma<span>,</span>sprung</h1>
+    <h2 style="text-align:center;font-size:1.7rem">Worauf spielst du?</h2>
+    <div class="tiles-sel">
+      <button class="opt" type="button" data-device="phone">
+        <svg viewBox="0 0 48 48"><rect x="15" y="5" width="18" height="38" rx="4"/><path d="M22 38h4"/></svg>Handy<small>kleiner Bildschirm</small></button>
+      <button class="opt" type="button" data-device="tablet">
+        <svg viewBox="0 0 48 48"><rect x="7" y="8" width="34" height="32" rx="4"/><path d="M22 35h4"/></svg>Tablet<small>große Touch-Knöpfe</small></button>
+      <button class="opt" type="button" data-device="pc">
+        <svg viewBox="0 0 48 48"><rect x="5" y="8" width="38" height="25" rx="3"/><path d="M18 40h12M24 33v7"/></svg>Mac / PC<small>mit Tastatur</small></button>
+    </div>
+    <p class="center">Du kannst das später im Menü ändern.</p>
+  </div>
+</div>
+
+<!-- Hauptmenü -->
+<div class="overlay" id="ovMenu" hidden>
+  <div class="card">
+    <div class="module-label"><a href="../">‹ KlassenDeck</a><span>DEUTSCH · KOMMAREGELN</span></div><div class="comma-icon" aria-hidden="true">,</div><h1 class="title">Komma<span>,</span>sprung</h1>
+    <p class="center">Die Figur läuft über den Satz. Spring genau dort, wo ein Komma hingehört. Mit jedem Wort wird sie schneller!</p>
+
+    <div class="sec">
+      <p class="eyebrow">Spielmodus</p>
+      <div class="seg" id="segMode">
+        <button type="button" data-mode="solo">👤 Allein</button>
+        <button type="button" data-mode="multi">👥 Mehrspieler</button>
+      </div>
+    </div>
+
+    <div class="sec" id="playerBox" hidden>
+      <p class="eyebrow">Wer spielt mit? (abwechselnd, je 10 Sätze)</p>
+      <div class="players" id="playerList"></div>
+      <div class="pl-btns">
+        <button class="small-btn" id="bAddPl" type="button">+ Spieler</button>
+        <button class="small-btn" id="bDelPl" type="button">– Spieler</button>
+      </div>
+    </div>
+
+    <div class="online-tools">
+      <h3>🌐 Online zusammen spielen</h3>
+      <p>Erstelle einen Raum und teile den Code. Beide steuern dieselbe Spielfigur und sehen den Spielstand live.</p>
+      <div class="online-actions">
+        <button class="btn ghost" id="bOnlineCreate" type="button">Raum erstellen</button>
+      </div>
+      <label class="eyebrow" for="onlineJoinCode">Raumcode eingeben</label>
+      <input class="online-input" id="onlineJoinCode" maxlength="6" autocomplete="off" placeholder="ABC123" aria-label="Raumcode">
+      <div class="online-actions"><button class="btn ghost" id="bOnlineJoin" type="button">Raum beitreten</button></div>
+      <p class="online-small">Benötigt Internet und eine Verbindung zum kostenlosen PeerJS-Signalisierungsdienst.</p>
+    </div>
+
+    <div class="sec">
+      <p class="eyebrow">Tempo</p>
+      <div class="tiles-sel" id="tempoBox">
+        <button class="opt" type="button" data-tempo="langsam"><span class="em">🐢</span>Langsam<small>zum Üben</small></button>
+        <button class="opt" type="button" data-tempo="normal"><span class="em">🏃</span>Normal<small>genau richtig</small></button>
+        <button class="opt" type="button" data-tempo="schnell"><span class="em">🚀</span>Schnell<small>für Profis</small></button>
+        <button class="opt hard" type="button" data-tempo="hardcore"><span class="em">💀</span>Hardcore<small>1 Herz, keine Hilfe</small></button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <p class="eyebrow">Welche Sätze?</p>
+      <div class="seg" id="segSource">
+        <button type="button" data-source="alle">📚 Alle</button>
+        <button type="button" data-source="mix">🔀 Gemischt</button>
+        <button type="button" data-source="eigene" id="srcOwn">✏️ Meine</button>
+      </div>
+    </div>
+
+    <button class="btn" id="bStart" type="button" style="flex:none">Los geht's!</button>
+    <div class="row">
+      <button class="btn ghost" id="bOwn" type="button">✏️ Meine Sätze</button>
+      <button class="btn ghost" id="bDevice" type="button">Gerät ändern</button>
+    </div>
+    <p class="center" id="bestLine"></p>
+  </div>
+</div>
+
+<div class="overlay" id="ovTurn" hidden></div>
+<div class="overlay" id="ovReview" hidden></div>
+
+<div class="overlay" id="ovPause" hidden>
+  <div class="card">
+    <h2>⏸ Pause</h2>
+    <p style="margin:0;color:var(--muted)">Die Figur wartet auf dich.</p>
+    <div class="row">
+      <button class="btn" id="bResume" type="button">Weiterspielen</button>
+      <button class="btn ghost" id="bQuit" type="button">Spiel beenden</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovOnline" hidden>
+  <div class="card">
+    <h2 id="onlineTitle">Online-Raum</h2>
+    <p id="onlineIntro" class="center">Verbinde dich mit dem anderen Spieler.</p>
+    <div id="onlineRoomCode" class="online-code" hidden></div>
+    <p id="onlineStatus" class="online-state center" aria-live="polite">Verbindung wird hergestellt …</p>
+    <div class="row"><button class="btn" id="bOnlineStart" type="button" hidden>Gemeinsam starten</button><button class="btn ghost" id="bOnlineCopy" type="button" hidden>Code kopieren</button></div>
+    <div class="row"><button class="btn ghost" id="bOnlineLeave" type="button">Zurück zum Menü</button></div>
+  </div>
+</div>
+<div class="overlay" id="ovEnd" hidden></div>
+
+<!-- Eigene Sätze -->
+<div class="overlay" id="ovOwn" hidden>
+  <div class="card">
+    <div class="rv-head"><h2>✏️ Meine Sätze</h2><button class="ib" id="bOwnClose" type="button" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p style="margin:0;color:var(--muted)">Schreib deinen Satz <b style="color:var(--text)">mit den richtigen Kommas</b>. Im Spiel sind die Kommas dann versteckt, und du musst sie finden. Mehrere Sätze? Jeder Satz in eine eigene Zeile.</p>
+    <label class="eyebrow" for="ownInput">Neuer Satz</label>
+    <textarea class="own-in" id="ownInput" placeholder="Zum Beispiel: Ich lache, weil mein Hund, der Bello heißt, so lustig ist."></textarea>
+    <p class="own-msg" id="ownMsg" aria-live="polite"></p>
+    <button class="btn" id="bOwnAdd" type="button" style="flex:none">Satz speichern</button>
+    <p class="eyebrow" id="ownCount">Gespeichert</p>
+    <ul class="own-list" id="ownList"></ul>
+    <p class="center" style="font-size:.9rem">Die Sätze bleiben nur auf diesem Gerät in diesem Browser gespeichert.</p>
+  </div>
+</div>
+
+<div class="overlay" id="ovRules" hidden>
+  <div class="card" style="max-width:900px">
+    <div class="rv-head"><h2>Die Kommaregeln</h2><button class="ib" id="bRulesClose" type="button" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="rules-grid" id="rulesGrid"></div>
+    <button class="btn" id="bRulesOk" type="button" style="flex:none">Alles klar!</button>
+  </div>
+</div>
+
+<script src="../woerterflotte/js/vendor/peerjs.min.js"></script>
+<script src="./game.js"></script>
+
+</body>
+</html>

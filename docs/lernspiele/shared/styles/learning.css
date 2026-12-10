@@ -1,0 +1,17 @@
+/* KlassenDeck learning modules: shared, original app-like visual language. */
+:root {
+  --kd-font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --kd-bg: #f5f5f7;
+  --kd-card: #ffffff;
+  --kd-text: #1d1d1f;
+  --kd-muted: #65656c;
+  --kd-line: #dedee4;
+  --kd-blue: #0066cc;
+  --kd-radius: 24px;
+  --kd-shadow: 0 12px 40px rgba(27,38,64,.08);
+}
+* { -webkit-tap-highlight-color: transparent; }
+button, a, input, select, textarea { touch-action: manipulation; }
+button, input, select, textarea { font-family: var(--kd-font); }
+.deck-back { color: inherit; text-decoration: none; font-size: .86rem; font-weight: 650; white-space: nowrap; padding: 10px 0; min-height: 44px; display: inline-flex; align-items: center; }
+.deck-back:hover { text-decoration: underline; }
