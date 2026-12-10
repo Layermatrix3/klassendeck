@@ -1,0 +1,18 @@
+node_modules/
+server/data/
+.env
+*.log
+.DS_Store
+apps/admin-macos/dist/
+apps/admin-macos/.build/
+
+# Private runtime state and local files (including archived projects)
+FlottenDeck/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+.env.*
+*.pem
+*.key
+*.p12

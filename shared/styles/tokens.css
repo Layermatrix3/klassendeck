@@ -1,0 +1,40 @@
+/* KlassenDeck: shared shell tokens. Module-specific game palettes remain independent. */
+:root {
+  color-scheme: light;
+  --kd-font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --kd-canvas: #edf2f8;
+  --kd-text: #19253c;
+  --kd-muted: #59677d;
+  --kd-surface: #fff;
+  --kd-glass: rgba(255,255,255,.77);
+  --kd-line: #dce3ee;
+  --kd-subtle: #f0f4fa;
+  --kd-accent: #2455c7;
+  --kd-accent-hover: #1944ac;
+  --kd-accent-soft: #e5edfc;
+  --kd-danger-bg: #fff0ef;
+  --kd-danger: #a42e38;
+  --kd-success: #216945;
+  --kd-success-bg: #e5f5ec;
+  --kd-shadow: 0 12px 40px rgba(34,54,93,.08);
+  --kd-radius: 24px;
+  --kd-focus: #7c9df1;
+}
+:root[data-appearance="dark"] {
+  color-scheme: dark;
+  --kd-canvas:#111722; --kd-text:#f2f5fc; --kd-muted:#a8b5c9;
+  --kd-surface:#202939; --kd-glass:rgba(30,40,56,.82); --kd-line:#39465a; --kd-subtle:#293448;
+  --kd-accent:#91b5ff; --kd-accent-hover:#729ff9; --kd-accent-soft:#283d62;
+  --kd-danger-bg:#412832; --kd-danger:#ffb5bc; --kd-success:#9be2b8; --kd-success-bg:#234235;
+  --kd-shadow:0 12px 40px #0003; --kd-focus:#9cbeff;
+}
+@media (prefers-color-scheme:dark) {
+  :root:not([data-appearance]), :root[data-appearance="system"] {
+    color-scheme:dark;
+    --kd-canvas:#111722; --kd-text:#f2f5fc; --kd-muted:#a8b5c9;
+    --kd-surface:#202939; --kd-glass:rgba(30,40,56,.82); --kd-line:#39465a; --kd-subtle:#293448;
+    --kd-accent:#91b5ff; --kd-accent-hover:#729ff9; --kd-accent-soft:#283d62;
+    --kd-danger-bg:#412832; --kd-danger:#ffb5bc; --kd-success:#9be2b8; --kd-success-bg:#234235;
+    --kd-shadow:0 12px 40px #0003; --kd-focus:#9cbeff;
+  }
+}

@@ -1,1 +1,15 @@
-{"name":"klassendeck","version":"0.1.0","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node --test"},"engines":{"node":">=20"}}
+{
+  "name": "klassendeck",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "setup": "node server/auth/setup-admin.mjs",
+    "test": "node --test server/auth/auth.test.mjs server/web.test.mjs apps/hub/test/*.test.mjs apps/woerterflotte/test/*.test.js",
+    "test:http": "KLASSENDECK_TEST_HTTP=1 node --test server/auth/auth.test.mjs"
+  }
+}

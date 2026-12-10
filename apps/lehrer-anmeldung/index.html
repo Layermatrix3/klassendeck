@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>KlassenDeck – Lehrkräfte</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/shared/assets/klassendeck.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/shared/assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="/shared/styles/tokens.css">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/hub.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="KlassenDeck – Startseite">
+      <img class="brand-icon" src="/shared/assets/klassendeck.svg" alt="" width="34" height="34">
+      <span>KlassenDeck</span>
+    </a>
+    <span class="top-label">Lehrkräftebereich</span>
+  </header>
+  <main id="main" class="main" aria-busy="true">
+    <section class="card narrow"><p class="muted" role="status">KlassenDeck wird geladen …</p></section>
+  </main>
+  <footer>KlassenDeck <span aria-hidden="true">·</span> Dein digitaler Klassenraum</footer>
+
+  <template id="login-template">
+    <section class="card narrow">
+      <div class="eyebrow">WILLKOMMEN</div>
+      <h1>KlassenDeck</h1>
+      <p class="subtitle">Anmeldung für Lehrkräfte</p>
+      <div id="setup-notice" class="notice" hidden>KlassenDeck ist noch nicht eingerichtet. Die Verwaltung erstellt das erste Administratorkonto mit <code>npm run setup</code> im Terminal.</div>
+      <form id="login-form">
+        <label for="username">Benutzername</label>
+        <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="Dein Benutzername">
+        <label for="password">Passwort</label>
+        <div class="password-wrap">
+          <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Dein Passwort">
+          <button type="button" class="password-toggle" aria-pressed="false">Passwort anzeigen</button>
+        </div>
+        <p class="message error" role="alert" hidden></p>
+        <button class="primary" type="submit">Anmelden <span aria-hidden="true">→</span></button>
+      </form>
+      <div class="card-footer">Für ein neues Konto brauchst du einen Einladungslink.</div>
+      <nav class="game-nav" aria-label="Lernspiele ohne Konto"><h2>Lernspiele</h2><a href="/woerterflotte/">WörterFlotte <span>→</span></a><a href="/kommasprung/">KommaSprung <span>→</span></a></nav>
+    </section>
+  </template>
+
+  <template id="redeem-template">
+    <section class="card narrow">
+      <div class="eyebrow">PERSÖNLICHE EINLADUNG</div>
+      <h1>Konto erstellen</h1>
+      <p class="subtitle">Willkommen bei KlassenDeck.</p>
+      <div class="notice"><strong id="recipient-display"></strong><br><span id="expiry-display"></span></div>
+      <form id="redeem-form">
+        <label for="name">Dein Name</label>
+        <input id="name" name="name" autocomplete="name" required maxlength="100" placeholder="Vor- und Nachname">
+        <label for="username">Benutzername</label>
+        <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="40" pattern="[a-zA-Z0-9._\-]{3,40}" placeholder="z. B. anna.mueller">
+        <p class="hint">3–40 Zeichen: A–Z, Zahlen, Punkt, Unterstrich oder Bindestrich.</p>
+        <label for="password">Passwort</label>
+        <div class="password-wrap">
+          <input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" placeholder="Mindestens 12 Zeichen">
+          <button type="button" class="password-toggle" aria-pressed="false">Passwort anzeigen</button>
+        </div>
+        <label for="confirm">Passwort wiederholen</label>
+        <input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="12">
+        <p class="message error" role="alert" hidden></p>
+        <button class="primary" type="submit">Konto erstellen <span aria-hidden="true">→</span></button>
+      </form>
+      <div class="card-footer"><a href="/">Zur Anmeldung</a></div>
+    </section>
+  </template>
+
+  <template id="admin-template">
+    <section class="admin">
+      <a class="back-link" href="/">← Zur Übersicht</a>
+      <div class="admin-heading">
+        <div><div class="eyebrow">VERWALTUNG</div><h1>Einladungen verwalten</h1><p class="subtitle">Erstelle persönliche Einladungen für Lehrkräfte.</p></div>
+        <button id="logout" class="secondary" type="button">Abmelden</button>
+      </div>
+      <p id="admin-error" class="message error" role="alert" hidden></p>
+      <section class="card create-card">
+        <h2>Neue Einladung</h2>
+        <p class="muted">Der Link kann genau einmal eingelöst werden.</p>
+        <form id="invite-form">
+          <div class="form-grid">
+            <div class="field"><label for="recipient">Name der Lehrkraft</label><input id="recipient" name="recipient" required maxlength="100" placeholder="Vor- und Nachname"></div>
+            <div class="field"><label for="expires">Gültig bis</label><input id="expires" name="expires" type="datetime-local" required></div>
+          </div>
+          <p class="message error" role="alert" hidden></p>
+          <button class="primary fit" type="submit">+ Einladung erstellen</button>
+        </form>
+        <div id="created-link" class="notice created" hidden>
+          <strong>Einladung erstellt</strong>
+          <p id="created-expiry"></p>
+          <label for="link-output">Persönlicher Einladungslink</label>
+          <div class="copy-row"><input id="link-output" readonly aria-label="Persönlicher Einladungslink"><button class="secondary" type="button" id="copy-link">Link kopieren</button></div>
+          <p class="hint" id="copy-status" role="status">Kopiere den Link jetzt und gib ihn der Lehrkraft weiter. Er wird später nicht erneut angezeigt.</p>
+        </div>
+      </section>
+      <section class="card list-card">
+        <div class="list-heading"><h2>Deine Einladungen</h2><button class="secondary small" id="refresh" type="button">Aktualisieren</button></div>
+        <p id="list-status" class="muted" role="status">Einladungen werden geladen …</p>
+        <div id="invites" class="invites"></div>
+      </section>
+    </section>
+  </template>
+</body>
+</html>
