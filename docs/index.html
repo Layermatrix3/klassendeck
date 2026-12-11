@@ -1,20 +1,31 @@
 <!doctype html>
-<html lang="de" data-rooms="browser">
+<html lang="de">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#17243a">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<title>KlassenDeck – Tafel und Spiele</title>
-<link rel="icon" href="./mark.svg">
-<link rel="stylesheet" href="./style.css?v=2">
-<script src="./vendor/qrcode.js" defer></script>
-<script type="module" src="./app.js?v=2"></script>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf8ff">
+  <meta name="description" content="KlassenDeck – Dein digitaler Klassenraum. Entdecke kostenlose Lernspiele und KlassenDeck Pro.">
+  <title>KlassenDeck – Lernen. Spielen. Entdecken.</title>
+  <link rel="icon" href="./marketing-assets/icon-192.png?v=2" type="image/png">
+  <link rel="apple-touch-icon" href="./marketing-assets/apple-touch-icon.png?v=2">
+  <link rel="stylesheet" href="./marketing.css">
 </head>
 <body>
-<div id="app"></div>
-<dialog id="dialog"></dialog>
-<div id="toast" class="toast" role="status" hidden></div>
-</body>
-</html>
+  <header class="nav"><a href="./" class="brand"><img src="./marketing-assets/icon-192.png?v=2" width="40" height="40" alt="">KlassenDeck</a><nav aria-label="Hauptnavigation"><a href="#spiele">Lernspiele</a><a href="#pro">Pro</a><a href="#entwicklung">Entwicklung</a><a class="button subtle" id="nav-login" href="https://klassendeck.alwaysdata.net/anmelden">Anmelden</a></nav></header>
+  <main>
+    <section class="hero">
+      <div class="hero-copy"><span class="tag">DEIN DIGITALER KLASSENRAUM</span><h1>Lernen.<br>Spielen.<br><span>Entdecken.</span></h1><p>Eine Plattform. Neue Möglichkeiten. Entdecke Lernspiele, die Wissen lebendig machen – für Schule und darüber hinaus.</p><div class="actions"><a id="start" class="button primary" href="https://klassendeck.alwaysdata.net/registrieren">Kostenlos starten →</a><a class="button secondary" href="#pro">KlassenDeck Pro</a></div><small>Ein kostenloses Konto. Keine Zahlungsdaten. Lernspiele lassen sich auch direkt ohne Konto ausprobieren.</small></div>
+      <div class="hero-art" aria-hidden="true"><div class="orb one"></div><div class="orb two"></div><img src="./marketing-assets/icon-512.png?v=2" alt=""></div>
+    </section>
+    <section class="section" id="spiele"><div class="section-head"><span class="tag">SPIELEND LERNEN</span><h2>Wissen wird zum Spiel.</h2><p>Trainiere Deutsch mit unseren bereits verfügbaren Lernspielen.</p></div><div class="game-grid">
+      <article class="game"><img src="./marketing-assets/woerterflotte.svg" alt=""><div><span>DEUTSCH · WORTSCHATZ</span><h3>WörterFlotte</h3><p>Fremdwörter lernen und deinen Wortschatz erweitern.</p><a href="./lernspiele/woerterflotte/">Jetzt spielen →</a></div></article>
+      <article class="game"><img src="./marketing-assets/kommasprung.svg" alt=""><div><span>DEUTSCH · GRAMMATIK</span><h3>KommaSprung</h3><p>Die Kommasetzung auf spielerische Weise üben.</p><a href="./lernspiele/kommasprung/">Jetzt spielen →</a></div></article>
+    <article class="game future"><img src="./marketing-assets/stilflotte.svg" alt=""><div><span>DEUTSCH · STILMITTEL</span><h3>StilFlotte</h3><p>Sprachliche Mittel erkennen und verstehen.</p><span class="game-state">In Entwicklung</span></div></article><article class="game future"><img src="./marketing-assets/matheflotte.svg" alt=""><div><span>MATHEMATIK</span><h3>MatheFlotte</h3><p>Mathematische Fähigkeiten spielerisch vertiefen.</p><span class="game-state">In Entwicklung</span></div></article></div><p class="all-games"><a class="button secondary" href="./lernspiele/">Alle verfügbaren Lernspiele →</a></p></section>
+    <section class="section plans" id="pro"><div class="section-head"><span class="tag">DEIN KLASSENDECK</span><h2>Zwei Kontotypen. Ein Ziel.</h2><p>Starte kostenlos. Pro ist für eingeladene Lehrkräfte und die Verwaltung gedacht.</p></div><div class="plan-grid">
+      <article class="plan"><span class="plan-label">KLASSENDECK</span><h3>Free</h3><p>Dein Einstieg in die Welt der Lernspiele.</p><ul><li>Alle verfügbaren Lernspiele</li><li>Persönliches Konto mit E-Mail-Adresse</li><li>Einfacher Zugriff auf deine Spiele</li></ul><a href="https://klassendeck.alwaysdata.net/registrieren" class="button secondary">Kostenlos registrieren</a></article>
+      <article class="plan pro"><span class="plan-label">KLASSENDECK PRO · NUR PER EINLADUNG</span><h3>Pro</h3><p>Dein Zugang zum erweiterten Lehrkräftebereich.</p><ul><li>Alles aus Free</li><li>Zugang zum Lehrkräfte-Dashboard</li><li>Klassen, Unterrichtsräume und Ergebnisse sind in Entwicklung</li></ul><a href="https://klassendeck.alwaysdata.net/pro" class="button primary">Pro-Zugang anfragen</a><a href="https://klassendeck.alwaysdata.net/einladung" class="invite-link">Ich habe bereits einen Einladungscode</a></article>
+    </div></section>
+    <section class="section" id="entwicklung"><div class="section-head"><span class="tag">WIR BAUEN KLASSENDECK</span><h2>Heute lernen. Morgen mehr.</h2><p>KlassenDeck wächst Schritt für Schritt. Hier siehst du, was bereits verfügbar ist und woran wir arbeiten.</p></div><div class="roadmap"><article><span class="game-state available">Verfügbar</span><h3>Lernspiele</h3><p>WörterFlotte und KommaSprung direkt im Browser nutzen.</p></article><article><span class="game-state">In Entwicklung</span><h3>KlassenDeck Pro</h3><p>Einladung, Zugang für Lehrkräfte und ein zentraler Arbeitsbereich.</p></article><article><span class="game-state">Geplant</span><h3>Digitaler Klassenraum</h3><p>Klassen verwalten, Unterrichtsräume nutzen und Lernergebnisse überblicken.</p></article></div></section>
+    <section class="closing"><img src="./marketing-assets/icon-192.png?v=2" alt="" width="68" height="68"><h2>Bereit für dein KlassenDeck?</h2><a class="button primary" href="https://klassendeck.alwaysdata.net/registrieren">Jetzt kostenlos loslegen →</a></section>
+  </main>
+  <footer><a class="brand" href="./">KlassenDeck</a><span>Dein digitaler Klassenraum · In Entwicklung</span><a href="./tafel.html">Bisherige Tafel-Version</a><a href="https://klassendeck.alwaysdata.net/anmelden">Anmelden</a></footer>
+</body></html>
